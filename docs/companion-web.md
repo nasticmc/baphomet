@@ -51,7 +51,7 @@ None of these builds has been tested on hardware yet. They all compile, except t
 | Heltec V3 | `Heltec_v3_companion_radio_web` | ESP32-S3 | 160 |  |
 | Heltec V4 (OLED or TFT) | `heltec_v4_companion_radio_web`<br>`heltec_v4_tft_companion_radio_web` | ESP32-S3 | 2,000 |  |
 | Heltec V4 R8 (OLED or TFT) | `heltec_v4_r8_companion_radio_web`<br>`heltec_v4_r8_tft_companion_radio_web` | ESP32-S3 | 2,000 |  |
-| Heltec Vision Master E213 | `Heltec_E213_companion_radio_web` | ESP32-S3 | 2,000 | build not checked yet |
+| Heltec Vision Master E213 | `Heltec_E213_companion_radio_web` | ESP32-S3 | 2,000 | e-ink |
 | Heltec Vision Master E290 | `Heltec_E290_companion_radio_web` | ESP32-S3 | 2,000 | build not checked yet |
 | Heltec Vision Master T190 | `Heltec_T190_companion_radio_web` | ESP32-S3 | 2,000 |  |
 | Heltec Wireless Paper | `Heltec_Wireless_Paper_companion_radio_web` | ESP32-S3 | 160 | build not checked yet |
@@ -74,10 +74,10 @@ None of these builds has been tested on hardware yet. They all compile, except t
 | Nibble Zero Connect | `nibble_zero_connect_companion_radio_web` | ESP32-S3 | 160 |  |
 | RAK3112 | `RAK_3112_companion_radio_web` | ESP32-S3 | 160 |  |
 | Station G2 | `Station_G2_companion_radio_web` | ESP32-S3 | 2,000 |  |
-| Station G3 (ESP32) | `Station_G3_ESP32_16MB_companion_radio_web`<br>`Station_G3_ESP32_companion_radio_web` | ESP32-S3 | 2,000 | 16 MiB for new installs. Second target for legacy OTA. [Migration](local-builds.md#station-g3-and-t-beam-1w-migration) |
+| Station G3 (ESP32) | `Station_G3_ESP32_16MB_companion_radio_web`<br>`Station_G3_ESP32_companion_radio_web` | ESP32-S3 | 2,000 | 16 MiB for new installs. Second target for legacy OTA, with IP access instead of mDNS discovery. [Migration](local-builds.md#station-g3-and-t-beam-1w-migration) |
 | Tenstar ESP32-C3 (SX1262 or SX1268) | `Tenstar_C3_sx1262_companion_radio_web`<br>`Tenstar_C3_sx1268_companion_radio_web` | ESP32-C3 | 160 | no screen |
 | ThinkNode M2 | `ThinkNode_M2_companion_radio_web` | ESP32-S3 | 160 |  |
-| ThinkNode M5 | `ThinkNode_M5_companion_radio_web` | ESP32-S3 | 160 |  |
+| ThinkNode M5 | `ThinkNode_M5_companion_radio_web` | ESP32-S3 | 160 | [E-ink and button controls](aquarium.md#radio-controls) |
 | ThinkNode M7 | `ThinkNode_M7_companion_radio_web` | ESP32-S3 | 2,000 |  |
 | ThinkNode M9 | `ThinkNode_M9_companion_radio_web` | ESP32-S3 | 2,000 |  |
 | Unified ESP32-C3 LR1121 (ExpressLRS receiver) | `unified_esp32c3_lr1121_rx_companion_radio_web` | ESP32-C3 | 160 | no screen; 2.4 GHz |

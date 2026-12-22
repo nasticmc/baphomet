@@ -171,6 +171,23 @@ class CompanionBrowserTests(unittest.TestCase):
                     page.locator("#petStats").filter(has_text=status).wait_for()
                 click("#petHost")
                 page.locator("#petHost").filter(has_text="Close to visitors").wait_for()
+                # A host receives an adult visitor while this settings page is open.
+                with self.mock.lock:
+                    self.mock.dev["pet"].update(age=420, stage="Adult", guest=1,
+                                                 guestStage=2, canBreed=1)
+                click('[data-care="clean"]')
+                page.locator("#nest").filter(has_text="Ready to breed").wait_for()
+                click('[data-care="breed"]')
+                page.locator("#nest").filter(has_text="Egg ready").wait_for()
+                self.assertTrue(page.is_disabled('[data-care="hatch"]'))
+                click('[data-care="return"]')
+                page.locator("#petStats").filter(has_text="Adult").wait_for()
+                page.once("dialog", lambda dialog: dialog.dismiss())
+                click('[data-care="hatch"]')
+                self.assertEqual(self.mock.dev["pet"]["generation"], 1)
+                page.once("dialog", lambda dialog: dialog.accept())
+                click('[data-care="hatch"]')
+                page.locator("#nest").filter(has_text="Generation 2").wait_for()
                 click("#petPower")
                 page.locator("#reef").wait_for(state="hidden")
                 self.assertFalse(errors)
