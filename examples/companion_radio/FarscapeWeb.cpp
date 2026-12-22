@@ -671,10 +671,7 @@ void FarscapeWeb::runPendingJob() {
   }
   Job* job = _job;
   if (job != nullptr) {
-    if (job->eink >= 0) {
-      job->handled = _mesh->handleEink(job->eink, job->query, job->body, job->token, job->reply, job->reply_size,
-                                       &job->status);
-    } else if (job->is_cli) {
+    if (job->is_cli) {
       job->reply[0] = 0;
       _mesh->runCli(job->op, job->reply, job->reply_size);
       job->handled = true;
@@ -694,7 +691,6 @@ void FarscapeWeb::runPendingJob() {
 void FarscapeWeb::runWebCommand(const char* command, char* reply, size_t reply_size) {
   if (reply_size == 0) return;
   Job job = {};
-  job.eink = -1;
   job.is_cli = true;
   job.op = command;
   job.reply = reply;
@@ -707,7 +703,6 @@ void FarscapeWeb::runWebCommand(const char* command, char* reply, size_t reply_s
 bool FarscapeWeb::handleWebApi(bool is_post, const char* op, const char* query, const char* body, size_t body_len,
                                char* reply, size_t reply_size, int* status) {
   Job job = {};
-  job.eink = -1;
   job.is_post = is_post;
   job.op = op;
   job.query = query;
@@ -718,24 +713,6 @@ bool FarscapeWeb::handleWebApi(bool is_post, const char* op, const char* query, 
   if (!submit(job)) {
     snprintf(reply, reply_size, "{\"error\":\"busy\"}");
     *status = 503;
-    return true;
-  }
-  *status = job.status;
-  return job.handled;
-}
-
-bool FarscapeWeb::handleEink(int what, const char* query, const char* body, const char* token, char* reply,
-                             size_t reply_size, int* status) {
-  Job job = {};
-  job.eink = what;
-  job.query = query;
-  job.body = body;
-  job.token = token;
-  job.reply = reply;
-  job.reply_size = reply_size;
-  if (!submit(job)) {
-    *status = 503;
-    snprintf(reply, reply_size, "Busy, try again");
     return true;
   }
   *status = job.status;

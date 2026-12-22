@@ -140,6 +140,9 @@ struct AdvertPath {
 class HomeScreen : public UIScreen {
   enum HomePage {
     FIRST,
+#ifdef SERENITY_PET
+    AQUARIUM,
+#endif
     HISTORY,
     RECENT,
     RADIO,
@@ -269,6 +272,11 @@ class HomeScreen : public UIScreen {
   }
 
 public:
+#ifdef SERENITY_PET
+  bool showingAquarium() const { return _page == HomePage::AQUARIUM; }
+  void showAquarium(bool show) { _page = show ? HomePage::AQUARIUM : HomePage::FIRST; }
+#endif
+
   HomeScreen(UITask* task, mesh::RTCClock* rtc, SensorManager* sensors, NodePrefs* node_prefs)
      : _task(task), _rtc(rtc), _sensors(sensors), _node_prefs(node_prefs), _page(0),
        _shutdown_init(false), sensors_lpp(200)
@@ -326,6 +334,30 @@ public:
   }
 
   int render(DisplayDriver& display) override {
+#ifdef SERENITY_PET
+    if (showingAquarium()) {
+      const int step = _node_prefs->ui_clock_step ? _node_prefs->ui_clock_step : 1;
+      if (!pet.s.enabled) {
+        int mid = display.width() / 2, y = display.height() / 2;
+        display.setTextSize(1);
+        display.setColor(UIColor::primary_txt);
+        display.drawTextCentered(mid, y - 16, "Aquarium");
+#ifdef PET_BUTTON_MENU
+        display.drawTextCentered(mid, y + 2, "Hold for controls");
+#else
+        display.drawTextCentered(mid, y + 2, "Enable in WebUI");
+#endif
+      } else {
+        const uint32_t now = _rtc->getCurrentTime();
+        const uint32_t local = now + (int32_t)(_node_prefs->tz_offset * 3600.0f);
+        char clock[8] = "--:--";
+        if (now >= 1735689600UL)
+          snprintf(clock, sizeof(clock), "%02u:%02u", local / 3600 % 24, local / 60 % 60);
+        drawPet(display, clock, _task->getMsgCount());
+      }
+      return display.isEink() ? step * 60000 : 250;
+    }
+#endif
     display.setColor(UIColor::title_bkg);
     display.fillRect(0, 0, display.width(), 12);
     char tmp[80];
@@ -1220,11 +1252,10 @@ bool UITask::isButtonPressed() const {
 
 void UITask::renderSleepClock() {
   if (_sleeping && (int32_t)(millis() - _next_refresh) < 0) return;
-  #ifdef SERENITY_PET
-    _next_refresh = millis() + (pet.s.enabled && !_display->isEink() ? 250 : 1000);
-
+#ifdef SERENITY_PET
+  _next_refresh = millis() + (pet.s.enabled && !_display->isEink() ? 250 : 1000);
 #else
-    _next_refresh = millis() + 1000;
+  _next_refresh = millis() + 1000;
 #endif
   const uint32_t now = rtc_clock.getCurrentTime();
   const uint32_t local = now + (int32_t)(_node_prefs->tz_offset * 3600.0f);
@@ -1338,9 +1369,16 @@ void UITask::loop() {
   if (_display && ev != BUTTON_EVENT_NONE && millis() - ui_started_at >= 8000) {
     if (aquarium.active) {
       checkDisplayOn(0);
+      const bool wasEnabled = pet.s.enabled;
       aquarium.input(ev, *the_mesh, _node_prefs->node_name);
+      if (!wasEnabled && pet.s.enabled) {
+        aquarium.active = false;
+        static_cast<HomeScreen*>(home)->showAquarium(true);
+        gotoHomeScreen();
+      }
       ev = BUTTON_EVENT_NONE;
-    } else if (_sleeping && ev == BUTTON_EVENT_LONG_PRESS) {
+    } else if (ev == BUTTON_EVENT_LONG_PRESS &&
+               (_sleeping || (curr == home && static_cast<HomeScreen*>(home)->showingAquarium()))) {
       checkDisplayOn(0);
       aquarium.toggle();
       ev = BUTTON_EVENT_NONE;
@@ -1411,8 +1449,13 @@ void UITask::loop() {
 #if defined(PET_BUTTON_MENU) && defined(THINKNODE_M5)
   // GPIO 14 is independent of the PCA9557 light output. Keep short presses intact.
   if (bev == BUTTON_EVENT_LONG_PRESS && millis() - ui_started_at >= 8000) {
+    auto* pages = static_cast<HomeScreen*>(home);
+    const bool closing = curr == home && pages->showingAquarium() && !aquarium.active && !_sleeping;
     checkDisplayOn(0);
-    aquarium.toggle();
+    aquarium.active = false;
+    pages->showAquarium(!closing);
+    gotoHomeScreen();
+    if (!closing && !pet.s.enabled) aquarium.toggle();
   }
   if (bev == BUTTON_EVENT_TRIPLE_CLICK) aquarium.active = false;
 #endif

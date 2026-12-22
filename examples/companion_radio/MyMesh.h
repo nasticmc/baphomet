@@ -241,9 +241,6 @@ public:
   bool getSavedContact(int i, ContactInfo& contact) {
     return i >= 0 && i < getNumContacts() && getContactByIdx(MAX_ANON_CONTACTS + i, contact) && !contact.isEmptySlot();
   }
-  // The e-reader page (MyMeshEink.cpp).
-  bool handleEink(int what, const char* query, const char* body, const char* token, char* reply, size_t reply_size,
-                  int* status);
 #endif
 #if defined(FARSCAPE_WEB) && defined(FARSCAPE_MQTT_BRIDGE)
   // MQTT mesh bridge (MyMeshWeb.cpp), behind the hidden /mqtt page. Main loop only.

@@ -118,7 +118,7 @@ public:
   const FarscapeMsg* historyAt(int i) const;  // 0 = oldest
   bool passwordRequired() const { return _password[0] != 0; }
   NetworkService& network() { return _network; }
-  // Time zone for the e-reader page, in minutes east of UTC.
+  // Time zone for the radio and web companion, in minutes east of UTC.
   bool saveTimeZone(int minutes);
   int tzMinutes() const { return _tz_minutes; }
 
@@ -127,8 +127,6 @@ public:
   const char* getWebAdminPassword() const override { return _password; }
   bool handleWebApi(bool is_post, const char* op, const char* query, const char* body, size_t body_len, char* reply,
                     size_t reply_size, int* status) override;
-  bool handleEink(int what, const char* query, const char* body, const char* token, char* reply, size_t reply_size,
-                  int* status) override;
   // The hidden /mqtt page (FARSCAPE_MQTT_BRIDGE builds): set on the main loop, read on the httpd task.
   bool isMqttPageOn() const override { return _mqtt_page; }
   void setMqttPage(bool on) { _mqtt_page = on; }
@@ -136,8 +134,6 @@ public:
 private:
   struct Job {
     bool is_cli;
-    int eink;  // -1, or which e-reader page request
-    const char* token;
     bool is_post;
     const char* op;
     const char* query;

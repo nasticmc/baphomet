@@ -1,27 +1,33 @@
 # Baphomet Aquarium
 
-Baphomet includes the pet system in all 57 web profiles. The 20 screenless profiles use the browser. On radios with a display, the aquarium replaces the idle clock when enabled. The clock and unread count remain visible on companion displays.
+Baphomet includes the pet system in all 57 web profiles. The 20 screenless profiles use the browser. On radios with a display, open the tank on demand or show it in place of the idle clock. The clock and unread count remain visible on companion displays.
 
 ## Install
 
 Choose the exact board, memory and screen variant. T-Deck and T-Deck Plus use the same image. Back up the radio identity and settings before flashing. Verify the package with `sha256sum -c SHA256SUMS` from the unpacked directory.
 
-- Existing Serenity with matching partitions — upload the file in **OTA** via the local firmware update control. Select the file for the running board. Leave power connected during reboot.
-- First installation over USB — use the corresponding **USB** file ending in `-merged.bin` at address `0x0` on ESP32-S3. Full flashing can replace partitions and data. Never upload a merged file through OTA. Follow Serenity’s local build guide for USB details.
+- Existing Serenity with matching partitions — upload the application file in **updates** via the local firmware update control. Select the file for the running board. Leave power connected during reboot.
+- First installation over USB — use the corresponding USB image when supplied ending in `-merged.bin` at address `0x0` on ESP32-S3. Full flashing can replace partitions and data. Never upload a merged file through OTA. Follow Serenity’s local build guide for USB details.
 - Check the region and radio preset before transmitting. To return to stock, use the matching official Serenity OTA image.
 
 ## Raise a fish
 
-1. Open the device web companion and choose **Settings → Aquarium → Enable pet**. Set a web password first on shared networks. By default Baphomet allows access without a password. The radio owns the fish, so all browsers see the same state.
+1. Open the device web companion and choose **Aquarium → Enable pet**. Set a web password first on shared networks. By default Baphomet allows access without a password. The radio owns the fish, so all browsers see the same state.
 2. Choose **Show clock** and a nonzero screen timeout to see the aquarium when idle. Screen-off and night settings still take priority. Wake normally to return to chat. The web tank is available independently. On T-Deck, the bottom of device Settings also has Aquarium, care, hosting, destination and travel rows.
 3. The egg hatches after five minutes of enabled uptime. Expect Young at one hour, Adult at six hours and Elder at three days. The fish continues aging with the display off. It does not die or age during power loss. Progress checkpoints every five minutes with additional writes after actions. Allow several seconds for settings to save. The original Aquarium settings migrate on first boot. Back up before switching firmware. The browser settings export does not include the pet.
 4. Feed, clean and change colour through the controls. Every ten incoming direct or channel messages earns a meal while home and awake. Sleeping hours are 21:00 to 07:00 at the radio’s local time. Check the time zone if travel is locked. Without a valid clock the fish stays awake.
 
 ## Radio controls
 
-- **ThinkNode M5** uses the 1.54-inch e-ink panel. Hold button 2 for one second to open or close Aquarium. A short press keeps the configured light behavior, a double press requests a full refresh, and a triple press switches off the screen. In Aquarium, tap the main button to advance, double-tap to go back, hold to select and triple-tap to exit. The radio reserves long presses during the first eight seconds for startup. The tank refreshes on the clock interval to limit e-ink wear. Set a nonzero timeout and choose Show clock for the idle tank.
-- **Single-button companion displays** with a digital user button and no joystick can enter the same menu by holding the button from the idle clock. For other input layouts use the browser for care.
-- **T-Deck** has the controls in Device → Settings. Select a destination, then use Visit / recall. Return guest sends a visitor home.
+Open Aquarium directly even when the idle clock is off. On companion displays with cycling home pages, advance one page from the main screen. The clock timeout only controls idle display.
+
+- **ThinkNode M5** — After the first eight seconds of startup, hold button 2 for one second to switch between the tank and home. If the pet is disabled, hold the main button on Enable pet to start. A short press of button 2 still controls the light, a double press requests a full refresh and a triple press switches off the screen.
+- **Single-button controls including M5** — Hold the main button on the tank or idle clock to open care controls. Tap to advance, double-tap to go back, hold to select and triple-tap to leave the menu. For other input layouts use the browser for care.
+- **T-Deck** — Hold the trackball or tap the clock to open quick settings, then choose Aquarium. If the pet is disabled this opens the enable setting. Wake the screen to return. Device → Settings contains care, hosting, destination and travel controls.
+
+The M5 draws a spotted egg that starts cracking after two minutes and opens further at four. The fish grows through three sizes and closes its eye when asleep. The large e-paper scene refreshes at the clock interval to reduce flashing. Small screens use a compact shell and fish.
+
+![Egg cracks, spare egg, fry, young fish, adult and sleeping fish](./_assets/aquarium_sprites.png)
 
 ## Raising another generation
 

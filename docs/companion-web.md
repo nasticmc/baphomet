@@ -115,7 +115,7 @@ Under **Settings → Display**, preview the idle screen and set the timeout, tex
 - **Turn screen off** clears e-ink to white before powering down. **Dark when idle** applies this same behaviour during the hours you select and can span midnight. Select matching hours to disable the schedule.
 - On supported e-ink displays, the dashboard keeps a preview of the latest message when privacy is off. Set the clock refresh interval and the number of partial updates between full refreshes.
 
-The browser, radio displays and e-reader use the time zone in **Settings → Time zone and e-reader**. It is a fixed UTC offset. Adjust it when your local offset changes.
+The browser and radio displays use the time zone in **Settings → Time zone**. It is a fixed UTC offset. Adjust it when your local offset changes.
 
 ### The setup network's sign-in page
 
@@ -128,7 +128,7 @@ While the open setup network is up, the device answers every name lookup on it w
 
 ### Keeping the device's own network on
 
-The device can keep its **Baphomet-XXXX** network up all the time, alongside your Wi-Fi, so a phone, e-reader or games console can reach the radio wherever it is, with or without your Wi-Fi. In **Settings → Wi-Fi → The device's own network**, tick **Keep it on, even when Wi-Fi works**, choose a password (8 to 63 characters) and press **Save**. From the CLI: `set setup.ap.pwd <password>`, then `set setup.ap always`.
+The device can keep its **Baphomet-XXXX** network up all the time, alongside your Wi-Fi, so a phone or laptop can reach the radio wherever it is, with or without your Wi-Fi. In **Settings → Wi-Fi → The device's own network**, tick **Keep it on, even when Wi-Fi works**, choose a password (8 to 63 characters) and press **Save**. From the CLI: `set setup.ap.pwd <password>`, then `set setup.ap always`.
 
 - While it's kept on, the network needs that password. When it isn't kept on, the setup network stays open as before.
 - On it, the device is at `http://192.168.4.1/`. Devices on it can reach the radio but not your Wi-Fi or the internet.
@@ -151,7 +151,7 @@ The device can keep its **Baphomet-XXXX** network up all the time, alongside you
 - For **room servers**, open **⋯ → Log in to room** from a saved room’s chat or its entry in Contacts. Enter the room password (up to 15 UTF-8 bytes), or leave it blank if the room allows guests. Use trusted Wi-Fi because the browser talks to the radio over plain HTTP. Baphomet does not save the password. Wait for confirmation before opening the chat. No reply can mean the room is out of range or silently declined the login.
 - **Big bubbles** are available in Chats. Hold or right-click a message to enlarge it. In Chats you can also tap the message and choose **Enlarge**. Swipe sideways or use the arrow keys to read other messages in the same conversation. Choose **Reply** to write in large type, or tap the counter beside **Send** to enlarge a new message. Closing the editor keeps your draft.
 - **Find messages** searches the open conversation by message text and sender. Clear the field to restore the full chat.
-- **Settings → Aquarium** opens the [pet controls](aquarium.md) for the radio. All connected browsers share the same pet.
+- **Aquarium** opens the [pet controls](aquarium.md) for the radio. All connected browsers share the same pet.
 - **Contacts** lists everything the radio knows, including repeaters and sensors. **Message** opens a direct conversation with a companion or room server, and **⋯** (or holding the row) opens the same menu as in Chats.
 - **Settings** groups controls under Device, Messaging, Connections and Maintenance. Choose a section in the sidebar, or use **Jump to…** on narrow screens. The page has the device name, adverts, Wi-Fi (and keeping the device's own network on), the shared time zone, contacts, the web password, firmware updates (use `firmware.bin`, not the merged file) and restart.
 - **Settings → Radio** lets you set up a node from a browser. Pick a regional preset or enter the frequency in MHz, bandwidth in kHz, spreading factor, coding rate and path hash size. Presets use the same list as the T-Deck. They retain your TX power and client repeat choice, and keep the saved path hash size if the preset omits it. Check your local mesh settings, antenna band and legal power limit. On amplified boards, including the Heltec V4, output can exceed the TX power setting.
@@ -183,20 +183,9 @@ The radio replies even when the browser is closed. Always-on replies survive a r
 
 When the radio has a previous firmware image recorded by its web updater, **Firmware** offers a restart into that image. Recordkeeping begins with updates installed by firmware that supports this feature. The previous image must still occupy the other OTA slot. Keep a compatible merged image handy for USB recovery.
 
-## E-reader page
+## Aquarium
 
-`http://<device>/eink` is a plain black-and-white page for e-readers and old browsers (a Kindle, a PSP), working the same as Farscape's Kindle view. Browsers too old for the full page are sent there from the sign-in page, and the sign-in page links to it.
-
-- It asks for a password only if you set one. Enable cookies to keep the session. It shares the full page's session.
-- Each page shows up to eight messages in chronological order, oldest first, with large **Earlier**, **Later** and **Latest** buttons, day headings and markers for quiet gaps. Conversation types are shown by border: solid for a channel, dashed for a DM, double for a room. **Not confirmed** and **Failed** show under your direct messages.
-- Tap a conversation at the bottom to show only that one; it then has **Write a message**.
-- Each message has **Reply**, which opens a plain form quoting it. In a channel or room the reply starts with `@[name]`. If it can't be sent (too long, or the radio is busy) the form comes back with the reason and your text.
-- The latest page checks for new messages every 10 seconds and redraws only when something changed, so e-ink doesn't flash in between. Older pages never move while you read them. Turn this off from the footer; browsers without JavaScript refresh the latest page once a minute instead.
-- Times are in 24-hour format, in the time zone set in **Settings → Time zone and e-reader** (or `set web.tz`). It's a fixed offset, so change it when the clocks change.
-
-![The e-reader page: black-and-white messages, oldest first, with Earlier and Refresh buttons, conversation borders and a Reply button under each](./_assets/companion_web_eink.png)
-
-![Aquarium settings](./_assets/companion_web_aquarium.png)
+![Aquarium page](./_assets/companion_web_aquarium.png)
 
 ![Contacts, with each contact's type, route and when it was last heard](./_assets/companion_web_contacts.png)
 
@@ -226,7 +215,7 @@ The T-Deck build lets you chat on the T-Deck itself, with its touch screen, keyb
 The screen has three tabs along the top, **Chats**, **Contacts** and **Device**, with the clock, battery and Wi-Fi state on the right. It starts on Chats.
 
 - **Device → Settings → Aquarium** controls care, colours, visitors, breeding and travel. Choose a saved chat contact as the destination.
-- **Quick settings:** hold the trackball down for half a second on any screen, or tap the clock and battery at the top right, for screen brightness, the keyboard light, turning the screen off and the rest of Settings. Roll to choose, roll sideways (or tap **-** and **+**) to change, and hold the trackball again, press Backspace or tap outside to close. A short click acts when the trackball is let go.
+- **Quick settings:** hold the trackball down for half a second on any screen, or tap the clock and battery at the top right, for screen brightness, the keyboard light, Aquarium, turning the screen off and the rest of Settings. Roll to choose, roll sideways (or tap **-** and **+**) to change, and hold the trackball again, press Backspace or tap outside to close. A short click acts when the trackball is let go.
 - Elsewhere, tap a tab to go to it and tap anything in a list to open it, or roll the trackball left or right to change tab (one tab a roll), up or down to move through a list, and press it (or Enter) to open what's selected.
 - **Chats** lists every channel and each direct conversation or room server in the history, newest first, with the last message and an unread count. The Chats tab shows the total unread.
 - **Contacts** lists every contact the radio holds, as the page and the apps do: favourites (marked **\***) first, then the most recently heard, each with its type, route and when it was last heard. Opening a companion or room server starts a direct conversation; repeaters and sensors can't be messaged.
@@ -241,7 +230,7 @@ The screen has three tabs along the top, **Chats**, **Contacts** and **Device**,
     - **Screen turns off after**: 30 seconds to 10 minutes, or never (a minute to start with).
     - **Wake for new messages** and **New message pop-ups**: whether a new message lights the screen, and whether it shows at the bottom.
     - **Clock**: 24-hour or 12-hour times, everywhere on the screen.
-    - **Time zone**: hours from UTC. Click to type it (like `+10`, `-5` or `+5:30`), or roll sideways to step half an hour. The web page and the e-reader page use the same setting (`set web.tz`).
+    - **Time zone**: hours from UTC. Click to type it (like `+10`, `-5` or `+5:30`), or roll sideways to step half an hour. The browser and device use the same setting (`set web.tz`).
     - **Date and time**: set the clock by typing the local date and time (like `2026-12-14 09:30`), for when there's no Wi-Fi. With Wi-Fi the clock comes from the network, and a MeshCore app or the web page also sets it when they connect.
     - **Trackball speed**: slow, normal or fast.
     - **Touch screen**: off ignores touches (the trackball and keyboard still work). **Calibrate the touch screen** is here too.

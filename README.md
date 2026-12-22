@@ -13,7 +13,6 @@ MeshCore companion firmware for ESP32 boards with a chat page built in, for the 
 - **Aquarium.** Raise a fish, host visitors, breed adults and travel to LoRaGotchi-DX radios. The radio saves your pet. [See controls and compatibility](docs/aquarium.md).
 - **Contacts, channels and settings.** Search the radio's contacts, add contacts by public key, link, contact card or share code, remove contacts and delete a chat's history (press and hold it), choose which kinds of node the radio saves automatically, add `#hashtag` or private channels, choose a regional radio preset or tune the radio manually, change the device name and web password, send adverts, and install firmware updates from the page.
 - **Chat on a T-Deck.** A LilyGo T-Deck build has chats, contacts, device status and settings (radio presets, text size, brightness, keyboard light, clock and time zone, screen time-out) on its own screen, used by touch, its keyboard or the trackball, alongside the web page.
-- **E-reader page.** A plain black-and-white page at `/eink` for e-readers and old browsers (a Kindle, a PSP), as in Farscape's Kindle view: eight messages to a page, oldest first, with replies and no JavaScript needed.
 - **Shared history.** The device keeps recent messages (2,000 on boards with PSRAM, 160 without) in flash, so they survive a restart, including ones sent and received through MeshCore apps. Each browser also keeps its own copy of the last 1,500.
 - **MeshCore apps still work.** They connect over Wi-Fi on port 5000, as with MeshCore's own Wi-Fi companion firmware.
 
@@ -43,10 +42,6 @@ The page follows the system's light or dark setting.
 ### Contacts
 
 ![Contacts list with type filter, route and when each was last heard](./docs/_assets/companion_web_contacts.png)
-
-### E-reader page
-
-<img src="./docs/_assets/companion_web_eink.png" alt="The e-reader page: black-and-white messages, oldest first, with Earlier and Refresh buttons and a Reply button under each" width="300">
 
 ### Settings
 

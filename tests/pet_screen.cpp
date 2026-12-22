@@ -27,7 +27,12 @@ struct Screen : DisplayDriver {
   }
   void print(const char* value) override { text += value; }
   uint16_t getTextWidth(const char* value) override { return strlen(value)*6; }
-  void drawXbm(int, int, const uint8_t*, int, int) override {}
+  const uint8_t* mainSprite = nullptr;
+  void drawXbm(int x, int y, const uint8_t* bits, int w, int h) override {
+    assert(x >= 0 && y >= 0 && x+w <= width() && y+h <= height() && w % 8 == 0);
+    if (w >= 32) mainSprite = bits;
+    for (int i = 0; i < w*h/8; ++i) pixels += __builtin_popcount(bits[i]);
+  }
   void drawRect(int x, int y, int w, int h) override {
     assert(x >= 0 && y >= 0 && x+w <= width() && y+h <= height());
     pixels += w*h;
@@ -63,6 +68,22 @@ int main() {
   press(BUTTON_EVENT_TRIPLE_CLICK);
   assert(!menu.active);
   pet.phase = pet.Home;
+  auto checkStage = [&](unsigned age, const uint8_t* expected) {
+    pet.s.age = age;
+    m5.clear();
+    m5.mainSprite = nullptr;
+    drawPet(m5, "07:30", 3);
+    assert(m5.mainSprite == expected && m5.pixels > 300);
+  };
+  checkStage(0, pet_art::egg0);
+  checkStage(2, pet_art::egg1);
+  checkStage(4, pet_art::egg2);
+  checkStage(5, pet_art::fry);
+  checkStage(60, pet_art::young);
+  checkStage(360, pet_art::adult);
+  pet.sleeping = true;
+  checkStage(360, pet_art::asleep);
+  pet.sleeping = false;
   pet.visitor = pet.Present;
   pet.guestStage = 2;
   pet.s.dirt = 5;

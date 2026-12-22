@@ -197,6 +197,16 @@ nav button[aria-pressed=true]{background:var(--active)}
 #displayForm{margin-top:16px}#displayForm select{min-width:65px}
 .brand{display:block;width:100%;height:auto;filter:invert(1)}
 @media (prefers-color-scheme:light){.brand{filter:none}}
+#aquarium{justify-content:center}
+#tank{margin:0;max-width:840px}
+#tank h2,#tank .row h3{margin:0}
+#tank h2{font-size:22px}
+#reef{display:block;width:100%;border-radius:12px;background:linear-gradient(#124965,#092136)}
+#petStats{margin:14px 0;line-height:1.6;font-variant-numeric:tabular-nums}
+#petStatus{color:var(--muted)}
+#petError:empty{display:none}
+#tank .row:last-child{margin-bottom:0}
+@media(max-width:430px){#netpill{width:10px;height:10px;flex:none;padding:0;background:currentColor;font-size:0}nav button{padding:6px 8px}}
 </style>
 </head>
 <body>
@@ -208,6 +218,7 @@ nav button[aria-pressed=true]{background:var(--active)}
     <span class="spacer"></span>
     <nav>
       <button id="tabChats" aria-pressed="true" title="Chats">💬<span class="label"> Chats</span></button>
+      <button id="tabAquarium" aria-pressed="false" aria-label="Aquarium" title="Aquarium">🐟<span class="label"> Aquarium</span></button>
       <button id="tabContacts" aria-pressed="false" title="Contacts">👥<span class="label"> Contacts</span></button>
       <button id="tabSettings" aria-pressed="false" title="Settings">⚙<span class="label"> Settings</span><span id="fwBadge" hidden title="Update available" style="color:var(--accent)"> ●</span></button>
     </nav>
@@ -258,6 +269,39 @@ nav button[aria-pressed=true]{background:var(--active)}
     </section>
   </div>
 
+  <div class="main hidden" id="aquarium">
+    <div class="page" id="tank">
+      <div class="row">
+        <h2>Aquarium</h2><span class="spacer"></span>
+        <button id="petPower" disabled>Loading…</button>
+      </div>
+      <div class="out-line" id="petError" role="alert"></div>
+      <section id="petWelcome" hidden>
+        <h3>Start with an egg</h3>
+        <p>Enable your pet to start the five-minute hatch timer. Your radio saves progress and shares it with every connected browser.</p>
+      </section>
+      <div id="petBody" hidden>
+        <section>
+          <div class="row"><h3 id="petStage"></h3><span class="spacer"></span><span id="petStatus"></span></div>
+          <canvas id="reef" width="600" height="144" aria-label="Aquarium with your pet and visitors"></canvas>
+          <div id="petStats" role="status"></div>
+          <div class="row"><button data-care="feed">Feed</button><button data-care="clean">Clean</button><button data-care="colour">Change colour</button></div>
+        </section>
+        <section>
+          <div class="row"><h3>Mesh visits</h3><span class="spacer"></span><button id="petHost">Allow visitors</button></div>
+          <div class="row"><select id="petPeer" aria-label="Destination"></select><button class="primary" data-care="visit">Visit</button><button data-care="recall">Recall</button></div>
+          <div class="row"><button data-care="return" hidden>Return guest</button><button data-care="recover" hidden>Recover locally</button></div>
+          <div class="note">Visits use direct messages to saved contacts. Aquarium RX keeps a copy and returns your fish.</div>
+        </section>
+        <section>
+          <h3>Breeding</h3>
+          <div class="row"><button data-care="breed">Breed</button><button data-care="hatch" hidden>Retire and hatch</button><span id="nest" class="note"></span></div>
+        </section>
+        <p class="note">Your pet sleeps from 21:00 to 07:00 on the radio’s clock. Enable Show clock in Display settings to see the idle tank on supported screens.</p>
+      </div>
+    </div>
+  </div>
+
   <div class="main hidden" id="settings">
     <aside id="settingsMenu" aria-label="Settings sections">
       <h2>Settings</h2>
@@ -265,23 +309,6 @@ nav button[aria-pressed=true]{background:var(--active)}
       <div id="settingsLinks"></div>
     </aside>
     <div class="page" id="settingsPage">
-      <section id="tank" data-group="Pet">
-        <h3>Aquarium</h3>
-        <div class="note">Choose Show clock under display settings to see your fish when idle. Visits use direct messages. Aquarium RX keeps a copy and returns your fish.</div>
-        <div class="row"><button id="petPower">Enable pet</button><button id="petHost">Allow visitors</button></div>
-        <div id="petBody" hidden>
-          <div style="background:linear-gradient(#124965,#092136);border-radius:12px;margin:12px 0;overflow:hidden">
-            <canvas id="reef" width="600" height="144" style="display:block;width:100%"></canvas>
-          </div>
-          <div id="petStats" role="status"></div>
-          <div class="row"><button data-care="feed">Feed</button><button data-care="clean">Clean</button><button data-care="colour">Change colour</button></div>
-          <div class="row"><button data-care="breed">Breed</button><button data-care="hatch" hidden>Retire and hatch</button><span id="nest" class="note"></span></div>
-          <div class="row"><select id="petPeer" aria-label="Destination" style="min-width:0;max-width:100%"></select></div>
-          <div class="row"><button data-care="visit">Visit</button><button data-care="recall">Recall</button><button data-care="return" hidden>Return guest</button><button data-care="recover" hidden>Recover locally</button></div>
-          <div class="note">Hatches after five minutes. Sleeps from 21:00 to 07:00 local time. Hosting accepts visits from contacts.</div>
-        </div>
-        <div class="out-line" id="petError"></div>
-      </section>
       <section data-group="Device">
         <h3>Name and adverts</h3>
         <div class="row"><label for="setName">Name</label><input id="setName" maxlength="31"><button class="primary" id="saveName">Save</button></div>
@@ -326,8 +353,8 @@ nav button[aria-pressed=true]{background:var(--active)}
         </div>
       </section>
       <section data-group="Device">
-        <h3>Time zone and e-reader</h3>
-        <p class="note">The radio, browser and <a href="/eink" target="_blank">e-reader page</a> share this fixed time offset.</p>
+        <h3>Time zone</h3>
+        <p class="note">The radio and browser share this fixed time offset.</p>
         <div class="row" style="margin-top:10px"><label for="tzSel">Time zone</label><select id="tzSel"></select><button class="primary" id="saveTz">Save</button></div>
         <div class="out-line" id="tzOut"></div>
       </section>
@@ -1856,7 +1883,7 @@ nav button[aria-pressed=true]{background:var(--active)}
       return loadState().then(function () { return "Saved."; });
     })).catch(function () {});
   });
-  // Time zone for the e-reader page, which the device draws itself.
+  // Shared clock offset for the radio and browser.
   function tzLabel(m) {
     var a = Math.abs(m);
     return "UTC" + (m < 0 ? "\u2212" : "+") + Math.floor(a / 60) + ":" + (a % 60 < 10 ? "0" : "") + (a % 60);
@@ -2296,15 +2323,20 @@ nav button[aria-pressed=true]{background:var(--active)}
     petBusy=true;
     apiJson("pet", action?{action:action}:null,action?(action==="visit"?$("petPeer").value:action==="hatch"?"retire":"1"):undefined).then(function(p){
       fishState=p;
+      $("petPower").disabled=false;
+      $("petWelcome").hidden=!!p.enabled;
+      $("petStage").textContent=p.stage+" · "+p.age+" min";
+      $("petStatus").textContent=p.status+(p.sleep?" · Asleep":"")+(p.guest?" · Guest visiting":"");
       $("petPower").textContent=p.enabled?"Disable pet":"Enable pet";
       $("petHost").hidden=!p.enabled;
       $("petHost").textContent=p.host?"Close to visitors":"Allow visitors";
       $("petBody").hidden=!p.enabled;
-      $("petStats").textContent=p.stage+" · "+p.age+" min · "+p.status+(p.sleep?" · Asleep":"")+(p.guest?" · Guest visiting":"")+" · Food "+p.food+"% · Happiness "+p.happy+"% · Waste "+p.dirt+" · Messages "+p.events;
+      $("petStats").textContent="Food "+p.food+"% · Happiness "+p.happy+"% · Waste "+p.dirt+" · Messages "+p.events;
       $("nest").textContent="Generation "+p.generation+" · "+(p.pending?"Egg ready. Finish visits before hatching.":p.canBreed?"Ready to breed":"Requires two adult tropical fish.");
       var keys=Object.keys(contacts).filter(function(k){return contacts[k].type===1;}), list=$("petPeer");
-      if(lastPeers!==keys.join()) {
-        var prev=list.value; lastPeers=keys.join(); list.innerHTML="";
+      var labels=keys.map(function(k){return k+contacts[k].name;}).join();
+      if(lastPeers!==labels) {
+        var prev=list.value; lastPeers=labels; list.innerHTML="";
         keys.forEach(function(k){list.add(new Option(contacts[k].name||k.slice(0,12),k));});
         if(keys.indexOf(prev)>=0)list.value=prev;
       }
@@ -2321,7 +2353,7 @@ nav button[aria-pressed=true]{background:var(--active)}
         }
         if(a==="recover")b.hidden=p.phase!==5;
       });
-      if(action)$("petError").textContent="";
+      if(action || !$("petPower").disabled)$("petError").textContent="";
       paintFish();
     }).catch(function(e){$("petError").textContent=e.message;}).finally(function(){petBusy=false;});
   }
@@ -2331,12 +2363,16 @@ nav button[aria-pressed=true]{background:var(--active)}
     if(b.dataset.care==="hatch" && !confirm("Retire this pet permanently and raise the next generation?"))return;
     if(b.dataset.care!=="recover" || confirm("Recover locally? The remote copy may remain visible."))updatePet(b.dataset.care);
   };});
-  $("tabSettings").addEventListener("click",function(){setTimeout(function(){updatePet();},50);});
+  $("tabAquarium").addEventListener("click",function(){
+    showTab("aquarium");
+    loadContacts();
+    updatePet();
+  });
   setInterval(function(){updatePet();},5000);
   setInterval(paintFish,100);
 
   function showTab(name) {
-    ["chats", "contacts", "settings"].forEach(function (t) {
+    ["chats", "aquarium", "contacts", "settings"].forEach(function (t) {
       $(t).classList.toggle("hidden", t !== name);
       $("tab" + t.charAt(0).toUpperCase() + t.slice(1)).setAttribute("aria-pressed", t === name ? "true" : "false");
     });

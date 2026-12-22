@@ -21,7 +21,7 @@
 #include <helpers/ui/tdeck/SerifFonts.h>
 #include <helpers/ui/tdeck/RadioPresets.h>
 #include <helpers/ui/tdeck/TextLayout.h>
-#include <helpers/web/EinkPage.h>
+#include <helpers/ui/CivilTime.h>
 
 #ifndef TDECK_SCREEN_TIMEOUT_MS
   #define TDECK_SCREEN_TIMEOUT_MS 60000  // the screen's time-out until changed in Settings
@@ -144,7 +144,7 @@ enum SettingRow : uint8_t {
 constexpr int kSettingRowH = 22;
 constexpr int kSettingVisible = (H - kHeaderH - 2 - kFooterH) / kSettingRowH;
 // Quick settings (hold the trackball, or tap the clock and battery): brightness, keyboard light, screen off.
-enum QuickRow : uint8_t { kQuickBright, kQuickKeys, kQuickOff, kQuickSettings, kQuickRows };
+enum QuickRow : uint8_t { kQuickBright, kQuickKeys, kQuickTank, kQuickOff, kQuickSettings, kQuickRows };
 constexpr int kQuickRowH = 30;
 constexpr int kPresetRowH = 26;
 constexpr int kPresetRows = (H - kHeaderH - kFooterH) / kPresetRowH;
@@ -325,8 +325,8 @@ void formatTime(uint32_t t, uint32_t now, int tz, bool with_time, char* out, siz
     snprintf(out, n, "%s", with_time ? "--:--" : "");
     return;
   }
-  const eink::Civil c = eink::civil(t, tz);
-  const eink::Civil today = eink::civil(now, tz);
+  const localtime_ui::Civil c = localtime_ui::civil(t, tz);
+  const localtime_ui::Civil today = localtime_ui::civil(now, tz);
   char hm[12];
   formatHM(c.hour, c.minute, hm, sizeof(hm));
   if (now < kMinSaneEpoch || (c.year == today.year && c.month == today.month && c.day == today.day)) {
@@ -377,6 +377,7 @@ struct UITask::State {
   unsigned long last_render = 0;
   unsigned long last_input = 0;
   bool idle_off = false;
+  bool manualTank = false;
   bool clock_visible = false;
   bool inverted = false;
   uint32_t clock_minute = 0;
@@ -623,6 +624,7 @@ struct UITask::State {
   }
 
   void wake() {
+    manualTank = false;
     last_input = millis();
     if (!awake()) {
       idle_off = false;
@@ -775,7 +777,7 @@ struct UITask::State {
       memmove(prompt, prompt + 3, strlen(prompt + 3) + 1);  // without "UTC"
       if (prompt[0] == 0) StrHelper::strncpy(prompt, "+0", sizeof(prompt));
     } else if (what == kDateTime && now() >= kMinSaneEpoch) {
-      const eink::Civil c = eink::civil(now(), mesh->farscape.tzMinutes());
+      const localtime_ui::Civil c = localtime_ui::civil(now(), mesh->farscape.tzMinutes());
       snprintf(prompt, sizeof(prompt), "%04d-%02d-%02d %02d:%02d", c.year, c.month, c.day, c.hour, c.minute);
     }
     prompt_len = strlen(prompt);
@@ -993,7 +995,7 @@ struct UITask::State {
         if (t < kMinSaneEpoch) return "Not set";
         static const char* const kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                               "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-        const eink::Civil c = eink::civil(t, mesh->farscape.tzMinutes());
+        const localtime_ui::Civil c = localtime_ui::civil(t, mesh->farscape.tzMinutes());
         char hm[12];
         formatHM(c.hour, c.minute, hm, sizeof(hm));
         snprintf(value_buf, sizeof(value_buf), "%d %s %d  %s", c.day, kMonths[c.month - 1], c.year, hm);
@@ -1682,6 +1684,17 @@ struct UITask::State {
       case kQuickKeys:
         opt.keys = buttons ? clampStep(opt.keys, dir, kKeyLightCount) : (uint8_t)((opt.keys + 1) % kKeyLightCount);
         break;
+      case kQuickTank:
+        quick = false;
+        if (!pet.s.enabled) {
+          settings_sel = kPetOn;
+          showSettingSel();
+          screen = kSettings;
+        } else {
+          manualTank = true;
+          showClock();
+        }
+        return;
       case kQuickOff:
         quick = false;
         sleepScreen();
@@ -1729,7 +1742,7 @@ struct UITask::State {
       const int ry = y + 26 + i * kQuickRowH;
       if (i == quick_sel) g.fillRoundRect(x + 4, ry, w - 8, kQuickRowH - 2, 4, kSelected);
       const char* label = i == kQuickBright ? "Brightness" : i == kQuickKeys ? "Keyboard light"
-                          : i == kQuickOff  ? "Turn the screen off" : "More settings";
+                          : i == kQuickTank ? "Aquarium" : i == kQuickOff  ? "Turn the screen off" : "More settings";
       drawText(g, kBody, x + 12, ry + 19, label, kText);
       if (i <= kQuickKeys) {
         if (i == kQuickBright) {
@@ -1779,7 +1792,7 @@ struct UITask::State {
     }
     const uint32_t t = now();
     if (t >= kMinSaneEpoch) {
-      const eink::Civil c = eink::civil(t, mesh->farscape.tzMinutes());
+      const localtime_ui::Civil c = localtime_ui::civil(t, mesh->farscape.tzMinutes());
       formatHM(c.hour, c.minute, s, sizeof(s));
       drawRight(g, kSmall, x, 14, s, kText);
       x -= textWidth(kSmall, s) + 8;
@@ -2174,7 +2187,7 @@ struct UITask::State {
       drawClipped(g, kSmall, 8, y, line, W - 16, kMuted);
     } else if (prompt_for == kTimeZone) {
       drawText(g, kSmall, 8, y, "Hours from UTC, like +10, -5 or +5:30. The web", kMuted);
-      drawText(g, kSmall, 8, y + 11, "page and the e-reader page use it too.", kMuted);
+      drawText(g, kSmall, 8, y + 11, "page uses it too.", kMuted);
     } else if (prompt_for == kDateTime) {
       drawText(g, kSmall, 8, y, "Local date and time, like 2026-12-14 09:30. With", kMuted);
       drawText(g, kSmall, 8, y + 11, "Wi-Fi the clock is set from the network instead.", kMuted);
@@ -2405,7 +2418,7 @@ void UITask::loop() {
   static bool night = false;
   if ((long)(now_ms - s.next_status) >= 0) {
     const uint32_t now = s.now();
-    night = screen::night(now < kMinSaneEpoch ? -1 : eink::civil(now, s.mesh->farscape.tzMinutes()).hour,
+    night = screen::night(now < kMinSaneEpoch ? -1 : localtime_ui::civil(now, s.mesh->farscape.tzMinutes()).hour,
                           prefs->ui_night_start, prefs->ui_night_end);
   }
   if (s.idle_off && !night && !prefs->ui_auto_off_blank) {
@@ -2413,7 +2426,11 @@ void UITask::loop() {
     s.showClock();
     _display->setBacklight(true);
   }
-  if (s.clock_visible || (timeout && s.awake() && (long)(millis() - s.last_input) > (long)timeout)) {
+  if (s.manualTank && !pet.s.enabled) s.wake();
+  if (s.manualTank && (!timeout || (long)(millis() - s.last_input) <= (long)timeout)) {
+    s.showClock();
+  } else if (s.clock_visible || (timeout && s.awake() && (long)(millis() - s.last_input) > (long)timeout)) {
+    s.manualTank = false;
     if (night || prefs->ui_auto_off_blank) {
       s.idle_off = true;
       s.sleepScreen();

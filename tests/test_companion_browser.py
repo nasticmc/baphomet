@@ -162,13 +162,16 @@ class CompanionBrowserTests(unittest.TestCase):
                 page.goto(self.base + "/")
                 page.wait_for_selector('.conv[data-key="c:0"]')
                 with page.expect_response(lambda r: "op=pet" in r.url):
-                    click("#tabSettings")
+                    click("#tabAquarium")
+                self.assertTrue(page.is_hidden("#settings"))
+                self.assertEqual(page.get_attribute("#tabAquarium", "aria-pressed"), "true")
+                self.assertEqual(page.locator('#settings #tank, a[href="/eink"]').count(), 0)
                 click("#petPower")
                 page.wait_for_selector("#reef")
                 for action, status in (("feed", "Food 80%"), ("clean", "Waste 0"),
                                        ("visit", "Visiting"), ("recall", "Returned")):
                     click(f'[data-care="{action}"]')
-                    page.locator("#petStats").filter(has_text=status).wait_for()
+                    page.locator("#petBody").filter(has_text=status).wait_for()
                 click("#petHost")
                 page.locator("#petHost").filter(has_text="Close to visitors").wait_for()
                 # A host receives an adult visitor while this settings page is open.
@@ -181,7 +184,7 @@ class CompanionBrowserTests(unittest.TestCase):
                 page.locator("#nest").filter(has_text="Egg ready").wait_for()
                 self.assertTrue(page.is_disabled('[data-care="hatch"]'))
                 click('[data-care="return"]')
-                page.locator("#petStats").filter(has_text="Adult").wait_for()
+                page.locator("#petStage").filter(has_text="Adult").wait_for()
                 page.once("dialog", lambda dialog: dialog.dismiss())
                 click('[data-care="hatch"]')
                 self.assertEqual(self.mock.dev["pet"]["generation"], 1)
