@@ -23,7 +23,21 @@ Open Aquarium directly even when the idle clock is off. On companion displays wi
 
 - **ThinkNode M5** — After the first eight seconds of startup, hold button 2 for one second to switch between the tank and home. If the pet is disabled, hold the main button on Enable pet to start. A short press of button 2 still controls the light, a double press requests a full refresh and a triple press switches off the screen.
 - **Single-button controls including M5** — Hold the main button on the tank or idle clock to open care controls. Tap to advance, double-tap to go back, hold to select and triple-tap to leave the menu. For other input layouts use the browser for care.
-- **T-Deck** — Hold the trackball or tap the clock to open quick settings, then choose Aquarium. If the pet is disabled this opens the enable setting. Wake the screen to return. Device → Settings contains care, hosting, destination and travel controls.
+- **T-Deck and T-Deck Plus** — Choose **Tank** in the top bar or **Aquarium** from quick settings. Tap Enable Aquarium to start. Tap any control, press its number or roll up and down and click to select. Roll sideways to switch tabs. Backspace returns to Chats. Disable the pet under Device → Settings.
+
+### T-Deck controls
+
+| Keys | Actions |
+| --- | --- |
+| 1–3 | Feed, clean the tank or change colour. |
+| 4–5 | Cycle through saved chat contacts, then visit the displayed destination or recall your fish. |
+| 6–7 | Allow or stop new visits, or send the current guest home. |
+| 8–9 | Breed eligible adults. After the visitor leaves, press 9 twice within eight seconds to retire the current fish and hatch its successor. |
+
+The animated tank uses the same pet as the web page. The radio switches to its usual idle display after the configured timeout.
+
+### E-paper displays
+
 
 The M5 draws a spotted egg that starts cracking after two minutes and opens further at four. The fish grows through three sizes and closes its eye when asleep. The large e-paper scene refreshes at the clock interval to reduce flashing. Small screens use a compact shell and fish.
 

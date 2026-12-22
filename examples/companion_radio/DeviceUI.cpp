@@ -1,9 +1,10 @@
 #ifdef SERENITY_PET
 #include <helpers/ui/PetScreen.h>
+#include <helpers/ui/tdeck/Aquarium.h>
 #endif
 // The on-device chat for the LilyGo T-Deck (TDECK_DEVICE_UI builds): see helpers/ui/tdeck/UITask.h.
 //
-// Three tabs (Chats, Contacts, Device) and a conversation view, drawn at the screen's full 320x240
+// Four tabs (Chats, Contacts, Device, Tank) and a conversation view, drawn at the screen's full 320x240
 // and driven by the keyboard and trackball. Messages come from the web companion's history
 // (FarscapeWeb) and are sent with MyMesh::webSend, so the web page and the device show the same
 // conversations. Everything here runs on the main loop.
@@ -71,7 +72,7 @@ constexpr int kDeviceRowH = 22;
 
 // Touch: what a tap at a place on the screen does, recorded while drawing.
 enum HitKind : uint8_t {
-  kHitTab, kHitRow, kHitButton, kHitBlock, kHitToast, kHitSetting, kHitPreset,
+  kHitTank, kHitTab, kHitRow, kHitButton, kHitBlock, kHitToast, kHitSetting, kHitPreset,
   kHitQuick, kHitQuickClose
 };
 enum Button : int16_t {
@@ -175,9 +176,9 @@ constexpr int kBigTypeCount = sizeof(kBigTypes) / sizeof(kBigTypes[0]);
 
 enum ConvKind : uint8_t { kChannel = 0, kDm = 1, kRoom = 2 };
 enum Screen : uint8_t {
-  kChats = 0, kContacts = 1, kDevice = 2, kConvo = 4, kPrompt = 5, kCalib = 6, kSettings = 7, kPresets = 8
+  kChats = 0, kContacts = 1, kDevice = 2, kTank = 3, kConvo = 4, kPrompt = 5, kCalib = 6, kSettings = 7, kPresets = 8
 };
-constexpr int kTabs = 3;
+constexpr int kTabs = 4;
 enum PromptFor : uint8_t { kWifiName, kWifiPassword, kCommand, kTimeZone, kDateTime };
 
 struct Conv {
@@ -377,7 +378,6 @@ struct UITask::State {
   unsigned long last_render = 0;
   unsigned long last_input = 0;
   bool idle_off = false;
-  bool manualTank = false;
   bool clock_visible = false;
   bool inverted = false;
   uint32_t clock_minute = 0;
@@ -624,7 +624,6 @@ struct UITask::State {
   }
 
   void wake() {
-    manualTank = false;
     last_input = millis();
     if (!awake()) {
       idle_off = false;
@@ -712,6 +711,7 @@ struct UITask::State {
 
   void goTab(int t) {
     rememberSelectedConv();
+    hatchArmed = 0;
     tab = screen = (Screen)t;
     filter[0] = 0;
     if (screen == kContacts) buildContacts();
@@ -1296,7 +1296,7 @@ struct UITask::State {
     } else if (ev == TDeckInput::kRight) {
       changeSetting(settings_sel, 1);
     } else if (ev == TDeckInput::kLeft || ev == TDeckInput::kBackspace) {
-      screen = kDevice;
+      goTab(kDevice);
     }
     showSettingSel();
   }
@@ -1381,7 +1381,7 @@ struct UITask::State {
         if (screen == kConvo) send();
         break;
       case kBtnBack:
-        if (screen == kSettings) screen = kDevice;
+        if (screen == kSettings) goTab(kDevice);
         else if (screen == kPresets) screen = kSettings;
         else handleConvo(TDeckInput::kLeft);
         break;
@@ -1399,6 +1399,7 @@ struct UITask::State {
     if (h == nullptr) return;
     switch (h->kind) {
       case kHitToast: toast[0] = 0; break;
+      case kHitTank: tankAction(h->arg); break;
       case kHitTab: goTab(h->arg); break;
       case kHitRow:
         sel[tab] = h->arg;
@@ -1530,6 +1531,7 @@ struct UITask::State {
     switch (screen) {
       case kChats:
       case kContacts:
+      case kTank: handleTank(ev); break;
       case kDevice: handleTab(ev); break;
       case kConvo: handleConvo(ev); break;
       case kPrompt: handlePrompt(ev); break;
@@ -1566,6 +1568,82 @@ struct UITask::State {
 #endif
   // Rows are a little shorter when the hidden row is shown, so the information above still fits.
   int deviceRowH() const { return deviceActions() > kDeviceActions ? kDeviceRowH - 3 : kDeviceRowH; }
+
+  uint32_t tankFedAt = 0;
+  void tankAction(int button) {
+    static constexpr int actions[] = {kPetFeed, kPetClean, kPetColour, kPetPeer, kPetTravel,
+                                      kPetHosting, kPetReturn, kPetBreed, kPetHatch};
+    // Ignore a stale touch if another client switched the tank on or off.
+    if (!pet.s.enabled) {
+      if (button == 9) changeSetting(kPetOn, 1);
+      sel[kTank] = 0;
+      return;
+    }
+    if (button < 0 || button >= 9) return;
+    sel[kTank] = button;
+    int row = actions[button];
+    if (row != kPetHatch) hatchArmed = 0;
+    if (row == kPetHatch && !pet.canHatch()) {
+      showToast("Need an egg and no active visit", kWarn);
+      return;
+    }
+    if (row == kPetFeed) {
+      if (!pet.visible() || pet.sleeping) {
+        showToast("Feed when home and awake", kWarn);
+        return;
+      }
+      tankFedAt = millis();
+    }
+    changeSetting(row, 1);
+  }
+
+  void handleTank(int ev) {
+    int& index = sel[kTank];
+    if (ev == TDeckInput::kLeft || ev == TDeckInput::kRight) switchTab(ev == TDeckInput::kLeft ? -1 : 1);
+    else if (ev == TDeckInput::kBackspace) goTab(kChats);
+    else if (ev == TDeckInput::kUp || ev == TDeckInput::kDown)
+      index = (index + (ev == TDeckInput::kUp ? 8 : 1)) % 9;
+    else if (ev == TDeckInput::kClick || ev == TDeckInput::kEnter) tankAction(pet.s.enabled ? index : 9);
+    else if (pet.s.enabled && ev >= '1' && ev <= '9') tankAction(ev - '1');
+  }
+
+  void drawTank(Adafruit_GFX& g) {
+    drawTabs(g);
+    auto button = [&](int x, int y, int w, int id, const char* label) {
+      bool selected = id == 9 || id == sel[kTank];
+      g.fillRoundRect(x, y, w, 28, 5, selected ? kAccent : kSelected);
+      drawText(g, kSmall, x + (w - textWidth(kSmall, label))/2, y+18, label, selected ? kBg : kText);
+      addHit(x, y, w, 28, kHitTank, id);
+    };
+    if (!pet.s.enabled) {
+      drawText(g, kBold, 12, 78, "Aquarium", kAccent);
+      drawText(g, kBody, 12, 104, "Raise a fish and visit other radios.", kText);
+      button(12, 127, 160, 9, "Enable Aquarium");
+      return;
+    }
+    uint32_t nowMs = millis();
+    deck_tank::scene(g, pet, nowMs/150, tankFedAt ? nowMs-tankFedAt : UINT32_MAX);
+    char line[64];
+    snprintf(line, sizeof line, "%s  %lum  Gen %lu", pet.life(), (unsigned long)pet.s.age,
+             (unsigned long)pet.s.generation);
+    drawClipped(g, kSmall, 6, 36, line, 153, kText);
+    const char* status = pet.phase == pet.Home && pet.sleeping ? "Sleeping" : pet.result;
+    drawClipped(g, kSmall, 164, 36, status, 150, kAccent);
+    if (pet.visitor == pet.Present) {
+      drawText(g, kSmall, 42, 85, "Guest", kText);
+      drawClipped(g, kSmall, 82, 85, pet.guest, 190, kText);
+    }
+    snprintf(line, sizeof line, "Food %u%%  Joy %u%%  Dirt %u", pet.s.food, pet.s.happy, pet.s.dirt);
+    drawText(g, kSmall, 5, 139, line, kText);
+    drawText(g, kSmall, 184, 139, "To", kMuted);
+    drawClipped(g, kSmall, 203, 139, settingValue(kPetPeer), 112, kAccent);
+    const char* labels[] = {"1 Feed", "2 Clean", "3 Colour", "4 Next contact",
+                            pet.phase == pet.Home ? "5 Visit" : "5 Recall",
+                            pet.s.hosting ? "6 Host: open" : "6 Host: closed",
+                            "7 Return guest", pet.s.pending ? "8 Egg ready" : "8 Breed",
+                            hatchArmed && nowMs-hatchArmed < 8000 ? "9 Confirm" : "9 Hatch"};
+    for (int i=0; i<9; ++i) button(4 + i%3*105, 146 + i/3*31, 102, i, labels[i]);
+  }
 
   void handleTab(int ev) {
     const int count = screen == kDevice ? deviceActions() : visible_count;
@@ -1686,14 +1764,7 @@ struct UITask::State {
         break;
       case kQuickTank:
         quick = false;
-        if (!pet.s.enabled) {
-          settings_sel = kPetOn;
-          showSettingSel();
-          screen = kSettings;
-        } else {
-          manualTank = true;
-          showClock();
-        }
+        goTab(kTank);
         return;
       case kQuickOff:
         quick = false;
@@ -1813,7 +1884,7 @@ struct UITask::State {
   void drawTabs(Adafruit_GFX& g) {
     g.fillRect(0, 0, W, kHeaderH, kBar);
     // The open tab in bold, the others small.
-    static const char* const kNames[kTabs] = {"Chats", "Contacts", "Device"};
+    static const char* const kNames[kTabs] = {"Chats", "Contacts", "Device", "Tank"};
     const int right = drawStatus(g);
     // Space the tabs out as far as the status on the right allows.
     const int unread = totalUnread();
@@ -1822,14 +1893,17 @@ struct UITask::State {
     int used = 0;
     for (int i = 0; i < kTabs; i++) used += textWidth(i == (int)tab ? kBold : kSmall, kNames[i]);
     if (badge[0] != 0) used += textWidth(kSmall, badge) + 9;
+    // The 12-hour clock, AP indicator and a 99+ badge can all be present.
+    bool compact = used + 4 + 2*kTabs > right;
+    if (compact) used -= textWidth(kBold, kNames[tab]) - textWidth(kSmall, kNames[tab]);
     int gap = (right - 4 - used) / kTabs;
     gap = gap > 10 ? 10 : gap < 2 ? 2 : gap;
     int x = 4;
     for (int i = 0; i < kTabs; i++) {
       const bool active = i == (int)tab;
-      const Font* f = active ? kBold : kSmall;
+      const Font* f = active && !compact ? kBold : kSmall;
       const int w = textWidth(f, kNames[i]);
-      drawText(g, f, x, active ? 16 : 14, kNames[i], active ? kText : kMuted);
+      drawText(g, f, x, active && !compact ? 16 : 14, kNames[i], active ? kText : kMuted);
       if (active) g.fillRect(x, kHeaderH - 3, w, 3, kAccent);
       const int tab_x = x;
       x += w;
@@ -2227,7 +2301,7 @@ struct UITask::State {
     const int n = textlayout::wrap(toast, W - 36, charWidth, (void*)kSmall, tl, 4);
     if (n == 0) return;
     const int h = n * kSmallH + 10;
-    const int y = (screen == kConvo ? kHeaderH + 6 : H - kFooterH - h - 6);
+    const int y = (screen == kConvo || screen == kTank ? kHeaderH + 6 : H - kFooterH - h - 6);
     g.fillRoundRect(10, y, W - 20, h, 6, kBar);
     g.drawRoundRect(10, y, W - 20, h, 6, toast_color);
     for (int i = 0; i < n; i++) {
@@ -2245,6 +2319,7 @@ struct UITask::State {
     switch (screen) {
       case kChats: drawChats(g); break;
       case kContacts: drawContacts(g); break;
+      case kTank: drawTank(g); break;
       case kDevice: drawDevice(g); break;
       case kConvo: drawConvo(g); break;
       case kPrompt: drawPrompt(g); break;
@@ -2426,11 +2501,7 @@ void UITask::loop() {
     s.showClock();
     _display->setBacklight(true);
   }
-  if (s.manualTank && !pet.s.enabled) s.wake();
-  if (s.manualTank && (!timeout || (long)(millis() - s.last_input) <= (long)timeout)) {
-    s.showClock();
-  } else if (s.clock_visible || (timeout && s.awake() && (long)(millis() - s.last_input) > (long)timeout)) {
-    s.manualTank = false;
+  if (s.clock_visible || (timeout && s.awake() && (long)(millis() - s.last_input) > (long)timeout)) {
     if (night || prefs->ui_auto_off_blank) {
       s.idle_off = true;
       s.sleepScreen();
@@ -2453,6 +2524,8 @@ void UITask::loop() {
       s.dirty = true;
     }
   }
+  if (s.screen == kTank && !s.quick && s.awake() && now_ms - s.last_render >= (pet.s.enabled ? 150U : 1000U))
+    s.dirty = true;
   if (s.dirty && s.awake() && millis() - s.last_render >= kFrameMs) {
     static bool firstFrame = true;
     if (firstFrame) TDeckBoot::mark("first UI render");
