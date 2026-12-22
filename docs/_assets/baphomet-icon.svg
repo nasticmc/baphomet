@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="90" height="90" viewBox="0 0 90 90">
+<title>Baphomet</title>
+<rect width="90" height="90" rx="18" fill="#101724"/><g transform="translate(5 5) scale(.89)" color="#56efd1" fill="#56efd1"><path d="M9 3 Q5 29 36 31 L42 42 Q-2 38 9 3Z M4 39 L30 45 L36 60 L19 55Z"/><path transform="translate(90 0) scale(-1 1)" d="M9 3 Q5 29 36 31 L42 42 Q-2 38 9 3Z M4 39 L30 45 L36 60 L19 55Z"/>
+<path fill-rule="evenodd" d="M30 44L45 33L60 44L54 70L45 87L36 70Z M34 49L43 53L42 57L36 55Z M56 49L47 53L48 57L54 55Z M41 68H49L45 74Z"/>
+<circle cx="45" cy="25" r="4"/>
+<path d="M36 18Q45 10 54 18 M30 11Q45 -3 60 11" stroke="currentColor" stroke-width="4" fill="none"/></g>
+</svg>

@@ -1,4 +1,7 @@
 #include "MyMesh.h"
+#ifdef SERENITY_PET
+#include <helpers/ui/SerenityPet.h>
+#endif
 
 #include <Arduino.h> // needed for PlatformIO
 #ifdef ENABLE_WIFI_INTERFACE
@@ -404,6 +407,11 @@ void MyMesh::onContactPathUpdated(const ContactInfo &contact) {
 ContactInfo*  MyMesh::processAck(const uint8_t *data) {
 #if defined(FARSCAPE_WEB)
   farscape.onAck(data);
+#ifdef SERENITY_PET
+  uint32_t petAck;
+  memcpy(&petAck, data, sizeof(petAck));
+  pet.acknowledge(petAck);
+#endif
 #endif
   if (_listener) {
     uint32_t ack_crc;
@@ -554,6 +562,14 @@ void MyMesh::sendFloodScoped(const mesh::GroupChannel& channel, mesh::Packet* pk
 void MyMesh::onMessageRecv(const ContactInfo &from, mesh::Packet *pkt, uint32_t sender_timestamp,
                            const char *text) {
   markConnectionActive(from); // in case this is from a server, and we have a connection
+#ifdef SERENITY_PET
+  if (pet.receive(from.id.pub_key, text, millis(), [&](const uint8_t*, const char* response) {
+    uint32_t ack = 0, timeout = 0;
+    bool sent = sendMessage(from, getRTCClock()->getCurrentTime(), 0, response, ack, timeout) != MSG_SEND_FAILED;
+    return SerenityPet::Delivery{sent, ack, timeout};
+  })) return;
+  pet.activity();
+#endif
   queueMessage(from, TXT_TYPE_PLAIN, pkt, sender_timestamp, NULL, 0, text);
 }
 
@@ -584,6 +600,9 @@ void MyMesh::onSignedMessageRecv(const ContactInfo &from, mesh::Packet *pkt, uin
 
 void MyMesh::onChannelMessageRecv(const mesh::GroupChannel &channel, mesh::Packet *pkt, uint32_t timestamp,
                                   const char *text) {
+#ifdef SERENITY_PET
+  pet.activity();
+#endif
   int i = 0;
   if (app_target_ver >= 3) {
     out_frame[i++] = RESP_CODE_CHANNEL_MSG_RECV_V3;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A pretend Serenity web companion, for working on the pages without a device.
+"""A pretend Baphomet web companion, for working on the pages without a device.
 
     python3 tools/companion-panel-mock.py [--port 8080]
 
@@ -42,7 +42,7 @@ dev = {
     "rd": 0,              # read marks shared by every browser and the device's screen (FarscapeWeb::markRead)
     "reads": {"floor": 0, "c": {}, "d": {}},
     "seq": 0,
-    "name": "Serenity Test",
+    "name": "Baphomet Test",
     "key": hashlib.sha256(b"self").hexdigest(),
     "password": "",
     "token": "",
@@ -75,7 +75,7 @@ CONTACTS = [
      "heard": int(time.time()) - random.randint(60, 90000), "direct": random.random() < 0.5, "fav": n == "Alice"}
     for n, t in zip(NAMES, TYPES)
 ]
-CHATTER = ["anyone on?", "heard you 5/5", "@[Serenity Test] are you there?", "testing from the hill",
+CHATTER = ["anyone on?", "heard you 5/5", "@[Baphomet Test] are you there?", "testing from the hill",
            "rain on the way", "morning all", "great signal today, three hops to the coast"]
 
 
@@ -387,7 +387,7 @@ def eink_page(query):
         frm, to = max(0, len(shown) - EINK_PAGE), len(shown)
     page = shown[frm:to]
     latest = to == len(shown)
-    h = eink_head("Timeline")
+    h = eink_head("Messages")
     if auto and latest:
         u = "/eink/stamp" + ("?c=" + tracks[track]["id"] if track >= 0 else "")
         h += ('<script>(function(){var s="%s",u="%s";function check(){var x;try{x=new XMLHttpRequest();}catch(e){return;}'
@@ -397,7 +397,7 @@ def eink_page(query):
               'x.send(null);}setTimeout(check,10000);})();</script><noscript><meta http-equiv="refresh" content="60; url=%s">'
               '</noscript>' % (eink_stamp(entries, track, now, tz), u, eink_link(tracks, track, amp="&"),
                                eink_link(tracks, track)))
-    h += ('</head><body><header><h1>Serenity timeline</h1><p class="status">%s%supdated %s</p>'
+    h += ('</head><body><header><h1>Baphomet messages</h1><p class="status">%s%supdated %s</p>'
           '<a class="back" href="/">Full page</a></header>' % (esc(dev["name"]), DOT, clock(now, tz)))
 
     def pager():
@@ -457,7 +457,7 @@ def eink_page(query):
 
 
 def eink_sign_in(error=None):
-    return (eink_head("Sign in") + '</head><body><header><h1>Serenity</h1><p class="status">E-reader page</p></header>'
+    return (eink_head("Sign in") + '</head><body><header><h1>Baphomet</h1><p class="status">E-reader page</p></header>'
             + ('<p class="error">%s</p>' % esc(error) if error else "")
             + '<form method="post" action="/eink"><input type="hidden" name="a" value="login">'
               '<label for="p">Password</label><input id="p" type="password" name="password">'
@@ -580,10 +580,10 @@ class Handler(BaseHTTPRequestHandler):
             if not dev["mqtt"]["unlocked"]:
                 return self.send(404, b"Not found", "text/plain")
             return self.send(200, (PAGES / "mqtt.html").read_bytes(), "text/html; charset=utf-8")
-        if url.path == "/serenity.svg":
-            return self.send(200, (ROOT / "docs/_assets/serenity.svg").read_bytes(), "image/svg+xml")
+        if url.path == "/baphomet.svg":
+            return self.send(200, (ROOT / "docs/_assets/baphomet.svg").read_bytes(), "image/svg+xml")
         if url.path == "/favicon.ico":
-            return self.send(200, (ROOT / "docs/_assets/serenity.png").read_bytes(), "image/png")
+            return self.send(200, (ROOT / "docs/_assets/baphomet.png").read_bytes(), "image/png")
         if url.path == "/api/farscape":
             return self.api(False, parse_qs(url.query), b"")
         if url.path == "/eink.css":
@@ -808,6 +808,25 @@ class Handler(BaseHTTPRequestHandler):
                     radio.update(values)
                     dev["cfg"] += 1
                 return self.send(200, {"ok": True})
+            if op == "pet":
+                p = dev.setdefault("pet", dict(enabled=0,host=0,food=60,happy=75,dirt=1,age=15,colour=0,
+                    stage="Fry",status="Home",sleep=0,phase=0,guest=0,guestColour=4,returning=0,events=8,generation=1,pending=0,canHatch=0,canBreed=0))
+                if post:
+                    a = arg("action")
+                    if a in ("enable","disable"): p.update(enabled=int(a=="enable"),host=0)
+                    elif a in ("host","close"): p["host"]=int(a=="host")
+                    elif a=="feed": p.update(food=min(100,p["food"]+20),happy=min(100,p["happy"]+5))
+                    elif a=="clean": p["dirt"]=0
+                    elif a=="colour": p["colour"]=(p["colour"]+1)%6
+                    elif a=="breed" and p["canBreed"]: p.update(pending=1,canBreed=0)
+                    elif a=="hatch" and p["canHatch"]:
+                        p.update(generation=p["generation"]+1,pending=0,canHatch=0,age=0,stage="Egg")
+                    elif a=="visit": p.update(phase=3,status="Visiting")
+                    elif a=="return" and p["guest"]: p.update(guest=0,canHatch=p["pending"])
+                    elif a=="recover" and p["phase"]==5: p.update(phase=0,status="Recovered")
+                    elif a=="recall": p.update(phase=0,status="Returned")
+                    else: return self.send(409,{"error":"Unavailable"})
+                return self.send(200,p)
             if not post and op == "state":
                 connected = wifi_connected()
                 return self.send(200, {
@@ -821,7 +840,7 @@ class Handler(BaseHTTPRequestHandler):
                     "serenityVersion": SERENITY, "radio": dev["radio"],
                     "wifi": {"ssid": dev["ssid"], "connected": connected, "ip": "192.168.1.50" if connected else "",
                              "setupNetwork": setup_network_up(),
-                             "setupNetworkAllowed": dev["setup_allowed"], "apName": "Serenity-" + dev["key"][:4].upper(),
+                             "setupNetworkAllowed": dev["setup_allowed"], "apName": "Baphomet-" + dev["key"][:4].upper(),
                              "apAlways": dev["ap_always"], "apPassword": len(dev["ap_pwd"]) >= 8},
                     "tz": dev["tz"],
                     "passwordRequired": bool(dev["password"]), "historySize": HISTORY,
@@ -1009,7 +1028,7 @@ def main():
         add(peer=CONTACTS[0]["key"], name="Alice", text="hi from Alice", ts=int(time.time()) - 600)
     if not args.quiet:
         threading.Thread(target=chatter, daemon=True).start()
-    print(f"Serenity companion mock on http://127.0.0.1:{args.port}/")
+    print(f"Baphomet companion mock on http://127.0.0.1:{args.port}/")
     ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
 
 

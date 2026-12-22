@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="805" height="90" viewBox="0 0 805 90">
+<title>Baphomet</title>
+<path d="M9 3 Q5 29 36 31 L42 42 Q-2 38 9 3Z M4 39 L30 45 L36 60 L19 55Z"/><path transform="translate(90 0) scale(-1 1)" d="M9 3 Q5 29 36 31 L42 42 Q-2 38 9 3Z M4 39 L30 45 L36 60 L19 55Z"/>
+<path fill-rule="evenodd" d="M30 44L45 33L60 44L54 70L45 87L36 70Z M34 49L43 53L42 57L36 55Z M56 49L47 53L48 57L54 55Z M41 68H49L45 74Z"/>
+<circle cx="45" cy="25" r="4"/>
+<path d="M36 18Q45 10 54 18 M30 11Q45 -3 60 11" stroke="currentColor" stroke-width="4" fill="none"/><g fill="none" stroke="black" stroke-width="10" stroke-linejoin="bevel"><path transform="translate(115 10)" d="M4 68V2H49L60 13V25L50 35H4M50 35L63 46V58L53 68H4"/><path transform="translate(203 10)" d="M1 73L28 2H37L64 73M12 48H53"/><path transform="translate(291 10)" d="M4 73V2H51L62 13V31L51 42H4"/><path transform="translate(379 10)" d="M4 0V72M60 0V72M4 35H60"/><path transform="translate(467 10)" d="M14 2H50L62 14V56L50 68H14L2 56V14Z"/><path transform="translate(555 10)" d="M3 72V2H6L32 40L58 2H61V72"/><path transform="translate(643 10)" d="M63 2H3V68H63M3 35H52"/><path transform="translate(731 10)" d="M-1 2H65M32 2V73"/></g>
+</svg>

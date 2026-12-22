@@ -1,7 +1,15 @@
+#ifdef SERENITY_PET
+#include <helpers/ui/PetScreen.h>
+#endif
 #include "UITask.h"
 #include <helpers/ui/ScreenLayout.h>
 #include <helpers/TxtDataHelpers.h>
 #include "target.h"
+#if defined(SERENITY_PET) && defined(PIN_USER_BTN) && !UI_HAS_JOYSTICK
+#define PET_BUTTON_MENU
+#include "PetMenu.h"
+static PetMenu aquarium;
+#endif
 #include <time.h>
 #include <RTClib.h>
 #ifdef FARSCAPE_WEB
@@ -51,7 +59,7 @@ static void drawAddress(DisplayDriver& display, int y) {
 #define CTL_TYPE_NODE_DISCOVER_RESP     0x90
 
 #include "icons.h"
-#include <helpers/ui/SerenityLogo.h>
+#include <helpers/ui/BaphometLogo.h>
 
 class SplashScreen : public UIScreen {
   UITask* _task;
@@ -79,7 +87,7 @@ public:
     const int mid = display.width() / 2;
     const bool tall = display.height() >= 120;
     display.setColor(UIColor::corp_blue);
-    display.drawXbm(mid - 60, tall ? 28 : 9, serenity_mark, 120, 14);
+    display.drawXbm(mid - 60, tall ? 28 : 9, baphomet_mark, 120, 14);
 
     // version info
     display.setColor(UIColor::primary_txt);
@@ -1212,13 +1220,22 @@ bool UITask::isButtonPressed() const {
 
 void UITask::renderSleepClock() {
   if (_sleeping && (int32_t)(millis() - _next_refresh) < 0) return;
-  _next_refresh = millis() + 1000;
+  #ifdef SERENITY_PET
+    _next_refresh = millis() + (pet.s.enabled && !_display->isEink() ? 250 : 1000);
+
+#else
+    _next_refresh = millis() + 1000;
+#endif
   const uint32_t now = rtc_clock.getCurrentTime();
   const uint32_t local = now + (int32_t)(_node_prefs->tz_offset * 3600.0f);
   const bool paper = _display->isEink();
   const int step = paper && _node_prefs->ui_clock_step ? _node_prefs->ui_clock_step : 1;
   const uint32_t minute = local / 60 / step * step;
-  if (_sleeping && minute == _clockMinute) return;
+  if (_sleeping && minute == _clockMinute
+#ifdef SERENITY_PET
+        && (paper || !pet.s.enabled)
+#endif
+       ) return;
   _sleeping = true;
   _clockMinute = minute;
   auto preview = static_cast<MsgPreviewScreen*>(msg_preview);
@@ -1242,8 +1259,16 @@ void UITask::renderSleepClock() {
 #else
   const int unread = preview->unreadCount();
 #endif
+#ifdef SERENITY_PET
+  if (pet.s.enabled) drawPet(*_display,time,unread);
+  else
+#endif
   screen::drawClock(*_display, layout, paper, dx, dy, time, dashboard, pct, wifi, unread);
-  if (dashboard && paper) preview->dashboard(*_display, layout);
+  if (dashboard && paper
+#ifdef SERENITY_PET
+      && !pet.s.enabled
+#endif
+     ) preview->dashboard(*_display, layout);
   _display->endFrame();
 }
 
@@ -1309,6 +1334,19 @@ void UITask::loop() {
   }
 #elif defined(PIN_USER_BTN)
   int ev = user_btn.check();
+#ifdef PET_BUTTON_MENU
+  if (_display && ev != BUTTON_EVENT_NONE && millis() - ui_started_at >= 8000) {
+    if (aquarium.active) {
+      checkDisplayOn(0);
+      aquarium.input(ev, *the_mesh, _node_prefs->node_name);
+      ev = BUTTON_EVENT_NONE;
+    } else if (_sleeping && ev == BUTTON_EVENT_LONG_PRESS) {
+      checkDisplayOn(0);
+      aquarium.toggle();
+      ev = BUTTON_EVENT_NONE;
+    }
+  }
+#endif
   #ifdef UI_HAS_NAV_INPUT
   if (ev == BUTTON_EVENT_CLICK) {
     c = checkDisplayOn(KEY_ENTER);
@@ -1370,6 +1408,14 @@ void UITask::loop() {
     next_backlight_btn_check = millis() + 100;
   }
   int bev = backlight_btn.check();
+#if defined(PET_BUTTON_MENU) && defined(THINKNODE_M5)
+  // GPIO 14 is independent of the PCA9557 light output. Keep short presses intact.
+  if (bev == BUTTON_EVENT_LONG_PRESS && millis() - ui_started_at >= 8000) {
+    checkDisplayOn(0);
+    aquarium.toggle();
+  }
+  if (bev == BUTTON_EVENT_TRIPLE_CLICK) aquarium.active = false;
+#endif
   if (bev == BUTTON_EVENT_DOUBLE_CLICK) {
     _display->forceFullRefresh();
   } else if (bev == BUTTON_EVENT_TRIPLE_CLICK) {
@@ -1444,6 +1490,9 @@ void UITask::loop() {
     if (board.isExternalPowered()) _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;
 #endif
     const bool idle = _node_prefs->ui_auto_off_delay && (int32_t)(millis() - _auto_off) >= 0;
+#ifdef PET_BUTTON_MENU
+    if (idle) aquarium.active = false;
+#endif
     if (idle && (_night || _node_prefs->ui_auto_off_blank)) {
       static_cast<MsgPreviewScreen*>(msg_preview)->hide();
       _idleOff = true;
@@ -1454,7 +1503,11 @@ void UITask::loop() {
     } else if (curr && (_sleeping || millis() >= _next_refresh)) {
       _sleeping = false;
       _display->startFrame();
-      int delay_millis = curr->render(*_display);
+      int delay_millis =
+#ifdef PET_BUTTON_MENU
+          aquarium.active ? aquarium.render(*_display, *the_mesh) :
+#endif
+          curr->render(*_display);
       if (millis() < _alert_expiry) {  // render alert popup
         _display->setTextSize(1);
         int y = _display->height() / 3;

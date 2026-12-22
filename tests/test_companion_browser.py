@@ -61,7 +61,7 @@ class CompanionBrowserTests(unittest.TestCase):
         click = page.tap if touch else page.click
         image = b"\xe9" + bytes(120000)
         digest = hashlib.sha256(image).hexdigest()
-        name = f"serenity-{self.build}.bin"
+        name = f"baphomet-{self.build}.bin"
         asset = dict(name=name, digest="sha256:" + digest, size=len(image))
         release = dict(tag_name="v999.0.0-1.19.0", assets=[asset])
         payload = image[:-1] + b"!"
@@ -77,9 +77,9 @@ class CompanionBrowserTests(unittest.TestCase):
                 return request_route.fulfill(response=response)
             requests.append(request.headers)
             cors = {"access-control-allow-origin": "*"}
-            if request.url == "https://api.github.com/repos/eastmesh/serenity/releases/latest":
+            if request.url == "https://api.github.com/repos/nasticmc/baphomet/releases/latest":
                 return request_route.fulfill(json=release, headers=cors)
-            if request.url == f"https://raw.githubusercontent.com/eastmesh/serenity/ota/{name}?sha256={digest}":
+            if request.url == f"https://raw.githubusercontent.com/nasticmc/baphomet/ota/{name}?sha256={digest}":
                 return request_route.fulfill(body=payload, headers=cors)
             return request_route.abort()
 
@@ -119,17 +119,17 @@ class CompanionBrowserTests(unittest.TestCase):
                 page.goto(self.base + "/")
                 click('.conv[data-key="c:0"]')
                 page.fill("#text", "First draft")
-                click("#tabTimeline")
-                page.fill("#tlText", "Edited on timeline")
-                click("#tabContacts")
-                click('.contact:has-text("Alice") button:text-is("Message")')
-                click("#tabTimeline")
-                self.assertEqual(page.input_value("#tlText"), "Edited on timeline")
-                click("#tlCount")
-                self.assertEqual(page.input_value("#largeInput"), "Edited on timeline")
+                self.assertEqual(page.locator("#tabTimeline").count(), 0)
+                page.fill("#findMessage", "nonexistent-needle")
+                self.assertIn("No matching messages", page.inner_text("#msgs"))
+                page.fill("#findMessage", "")
+                click("#count")
+                self.assertEqual(page.input_value("#largeInput"), "First draft")
                 page.fill("#largeInput", "Edited in big bubble")
                 click('#sheet button:text-is("Close")')
-                self.assertEqual(page.input_value("#tlText"), "Edited in big bubble")
+                self.assertEqual(page.input_value("#text"), "Edited in big bubble")
+                click("#tabContacts")
+                click('.contact:has-text("Alice") button:text-is("Message")')
                 click("#tabSettings")
                 page.fill("#setName", "Unsaved name")
                 page.locator("#setName").blur()
@@ -144,4 +144,34 @@ class CompanionBrowserTests(unittest.TestCase):
                 with page.expect_response(lambda r: "op=read&" in r.url):
                     click("#tabChats")
                 self.assertEqual(self.mock.dev["reads"]["d"][key[:16]], msg["seq"])
+                page.close()
+
+    def test_aquarium_controls(self):
+        for touch in (False, True):
+            with self.subTest(touch=touch):
+                with self.mock.lock:
+                    self.mock.dev.pop("pet", None)
+                page = self.browser.new_page(has_touch=touch, is_mobile=touch,
+                                             viewport={"width": 375 if touch else 1200, "height": 790})
+                self.addCleanup(page.close)
+                page.set_default_timeout(7000)
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.route("https://**/*", lambda route: route.abort())
+                click = page.tap if touch else page.click
+                page.goto(self.base + "/")
+                page.wait_for_selector('.conv[data-key="c:0"]')
+                with page.expect_response(lambda r: "op=pet" in r.url):
+                    click("#tabSettings")
+                click("#petPower")
+                page.wait_for_selector("#reef")
+                for action, status in (("feed", "Food 80%"), ("clean", "Waste 0"),
+                                       ("visit", "Visiting"), ("recall", "Returned")):
+                    click(f'[data-care="{action}"]')
+                    page.locator("#petStats").filter(has_text=status).wait_for()
+                click("#petHost")
+                page.locator("#petHost").filter(has_text="Close to visitors").wait_for()
+                click("#petPower")
+                page.locator("#reef").wait_for(state="hidden")
+                self.assertFalse(errors)
                 page.close()

@@ -1,6 +1,6 @@
 #pragma once
 
-// The e-reader page at /eink: the timeline for e-ink readers and old browsers (Kindle, PSP and
+// The e-reader page at /eink: the message list for e-ink readers and old browsers (Kindle, PSP and
 // similar), with replies, as in the Farscape app's /eink page.
 //
 // Rendered on the device as plain HTML with no animation and no colour, so it works in old browsers
@@ -87,7 +87,7 @@ private:
 // The style sheet every page links to (/eink.css).
 extern const char kStyle[];
 
-// The page for `query` (/eink?...): the timeline, a reply form (reply=<message id>) or a new
+// The page for `query` (/eink?...): the message list, a reply form (reply=<message id>) or a new
 // message form (write=<track id>). Returns the length written.
 size_t renderPage(const Source& src, const Context& ctx, const char* query, char* buf, size_t cap);
 

@@ -1,7 +1,7 @@
-# Build and publish a complete Serenity firmware release from a version tag.
+# Build and publish a complete Baphomet firmware release from a version tag.
 # Create/push a tag such as v0.8.0-1.19.0 to build each configured board and publish
-# its OTA image (serenity-<build>.bin), full-flash image
-# (serenity-<build>-merged.bin) and SHA256SUMS on the GitHub release.
+# its OTA image (baphomet-<build>.bin), full-flash image
+# (baphomet-<build>-merged.bin) and SHA256SUMS on the GitHub release.
 name: Build firmware
 
 on:
@@ -27,7 +27,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-      - name: Verify Serenity and MeshCore versions
+      - name: Verify Baphomet and MeshCore versions
         run: python3 tools/release_version.py --check "$GITHUB_REF_NAME"
       - name: Web API and release tests
         run: python3 -m unittest discover -s tests
@@ -75,11 +75,11 @@ jobs:
       - name: Collect firmware
         run: |
           mkdir -p out
-          cp ".pio/build/${{ matrix.env }}/firmware.bin" "out/serenity-${{ matrix.env }}.bin"
-          cp ".pio/build/${{ matrix.env }}/firmware-merged.bin" "out/serenity-${{ matrix.env }}-merged.bin"
+          cp ".pio/build/${{ matrix.env }}/firmware.bin" "out/baphomet-${{ matrix.env }}.bin"
+          cp ".pio/build/${{ matrix.env }}/firmware-merged.bin" "out/baphomet-${{ matrix.env }}-merged.bin"
       - uses: actions/upload-artifact@v4
         with:
-          name: serenity-${{ matrix.env }}
+          name: baphomet-${{ matrix.env }}
           path: out/*.bin
           if-no-files-found: error
 
@@ -97,7 +97,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
-          pattern: 'serenity-*'
+          pattern: 'baphomet-*'
           merge-multiple: true
       - name: Verify matrix outputs and write checksums
         env:
@@ -114,8 +114,8 @@ jobs:
           bins = sorted(assets.glob("*.bin"))
           ota = sorted(p for p in bins if not p.name.endswith("-merged.bin"))
           merged = sorted(p for p in bins if p.name.endswith("-merged.bin"))
-          expected_ota = {f"serenity-{env}.bin" for env in expected}
-          expected_merged = {f"serenity-{env}-merged.bin" for env in expected}
+          expected_ota = {f"baphomet-{env}.bin" for env in expected}
+          expected_merged = {f"baphomet-{env}-merged.bin" for env in expected}
           actual_ota = {p.name for p in ota}
           actual_merged = {p.name for p in merged}
           if actual_ota != expected_ota:
@@ -133,7 +133,7 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          name: Serenity Firmware ${{ github.ref_name }}
+          name: Baphomet Firmware ${{ github.ref_name }}
           generate_release_notes: true
           files: |
             release-assets/*.bin

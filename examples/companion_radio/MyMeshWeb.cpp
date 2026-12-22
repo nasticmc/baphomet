@@ -4,6 +4,9 @@
 #if defined(FARSCAPE_WEB)
 
 #include "MyMesh.h"
+#ifdef SERENITY_PET
+#include <helpers/ui/SerenityPet.h>
+#endif
 
 #include <WiFi.h>
 #include <esp_ota_ops.h>
@@ -339,6 +342,47 @@ bool MyMesh::handleWebApi(bool is_post, const char* op, const char* query, const
   Json j(reply, reply_size);
   *status = 200;
 
+#ifdef SERENITY_PET
+  if (!strcmp(op, "pet")) {
+    auto& s = pet.s;
+    if (is_post) {
+      char a[20] = {};
+      queryValue(query, "action", a, sizeof(a));
+      uint8_t k[32];
+      if (!strcmp(a,"enable")) s.enabled=1;
+      else if (!s.enabled) { error(j,status,409,"Enable the pet first"); return true; }
+      else if (!strcmp(a,"disable") && pet.phase==pet.Home && pet.visitor!=pet.Present && pet.visitor!=pet.Reserved)
+        s.enabled=s.hosting=0;
+      else if (!strcmp(a,"host")) s.hosting=1;
+      else if (!strcmp(a,"close")) s.hosting=0;
+      else if (!strcmp(a,"feed") && !pet.sleeping && pet.visible()) pet.feed();
+      else if (!strcmp(a,"clean")) s.dirt=0;
+      else if (!strcmp(a,"colour") && pet.phase==pet.Home) pet.changeColour();
+      else if (!strcmp(a,"visit") && pet.phase==pet.Home && !pet.sleeping && s.age>=5 &&
+               body_len==64 && mesh::Utils::fromHex(k,32,body) && lookupContactByPubKey(k,32) &&
+               memcmp(k,self_id.pub_key,32)) {
+        pet.setName(_prefs.node_name);
+        pet.start(k,esp_random()|1,millis());
+      } else if (!strcmp(a,"recall") && pet.phase!=pet.Home && pet.phase!=pet.Recall) pet.recall(millis());
+      else if (!strcmp(a,"breed") && pet.breed(esp_random())) { /* egg saved below */ }
+      else if (!strcmp(a,"hatch") && !strcmp(body, "retire") && pet.hatch(esp_random() | 1, millis())) {}
+      else if (!strcmp(a,"return") && pet.returnGuest(millis())) { /* queued */ }
+      else if (!strcmp(a,"recover") && pet.phase==pet.Uncertain) {pet.phase=pet.Home;pet.result="Recovered";}
+      else {error(j,status,409,"Action unavailable in current pet state");return true;}
+      pet.dirty=true;
+    }
+    snprintf(reply,reply_size,
+      "{\"enabled\":%u,\"host\":%u,\"age\":%u,\"food\":%u,\"happy\":%u,\"dirt\":%u,"
+      "\"colour\":%u,\"stage\":\"%s\",\"status\":\"%s\",\"sleep\":%u,\"phase\":%u,\"guest\":%u,\"generation\":%u,"
+      "\"pending\":%u,\"canBreed\":%u,\"canHatch\":%u,\"genes\":[%u,%u,%u],\"visitorGenes\":[%u,%u,%u],"
+      "\"guestStage\":%u,\"guestColour\":%u,\"returning\":%u,\"events\":%u}",
+      s.enabled,s.hosting,s.age,s.food,s.happy,s.dirt,s.colour,pet.life(),pet.result,
+      pet.sleeping,pet.phase,pet.visitor==pet.Present,s.generation,s.pending,pet.canBreed(),pet.canHatch(),
+      pet.body(),s.traits.scales,s.traits.eyes,pet.guestTraits.body,pet.guestTraits.scales,pet.guestTraits.eyes,
+      pet.guestStage,pet.guestColour,pet.returnPending(millis()),s.events);
+    return true;
+  }
+#endif
   // Fetch the shared regional list once per Settings session, never on each state poll.
   if (!is_post && strcmp(op, "presets") == 0) {
     j.raw("[");

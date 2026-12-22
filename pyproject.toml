@@ -1,7 +1,7 @@
 [project]
-name = "serenity-firmware"
+name = "baphomet-firmware"
 version = "0.1.0"
-description = "Build tooling for Serenity MeshCore companion firmware"
+description = "Build tooling for Baphomet MeshCore companion firmware"
 requires-python = ">=3.11"
 dependencies = [
     "platformio>=6.1.18,<7",

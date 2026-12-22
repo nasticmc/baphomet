@@ -9,13 +9,13 @@ parent=()
 remote=$(git ls-remote --heads origin refs/heads/ota)
 if [[ -n $remote ]]; then
   git fetch --depth=1 origin refs/heads/ota
-  git cat-file -e FETCH_HEAD:.serenity-ota || { echo 'Unrelated ota branch'; exit 1; }
+  git cat-file -e FETCH_HEAD:.baphomet-ota || { echo 'Unrelated ota branch'; exit 1; }
   parent=(-p FETCH_HEAD)
 fi
 tree=$(
   {
-    printf '100644 blob %s\t.serenity-ota\n' "$(echo "$tag" | git hash-object -w --stdin)"
-    for image in "$assets"/serenity-*_companion_radio_web.bin; do
+    printf '100644 blob %s\t.baphomet-ota\n' "$(echo "$tag" | git hash-object -w --stdin)"
+    for image in "$assets"/baphomet-*_companion_radio_web.bin; do
       test -s "$image"
       printf '100644 blob %s\t%s\n' "$(git hash-object -w "$image")" "${image##*/}"
     done

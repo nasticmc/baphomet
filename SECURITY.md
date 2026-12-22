@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Serenity has no releases yet. Security fixes go to `main`; build
+Baphomet has no releases yet. Security fixes go to `main`; build
 from the latest `main` to get them.
 
 Vulnerabilities in core MeshCore code are best reported to

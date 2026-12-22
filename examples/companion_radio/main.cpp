@@ -1,9 +1,12 @@
 #ifdef FARSCAPE_WEB
-#include <helpers/ui/SerenityLogo.h>
+#include <helpers/ui/BaphometLogo.h>
 #endif
 #include <Arduino.h>   // needed for PlatformIO
 #include <Mesh.h>
 #include "MyMesh.h"
+#ifdef SERENITY_PET
+#include <helpers/ui/SerenityPet.h>
+#endif
 
 #if defined(ENABLE_WIFI_INTERFACE) && defined(ENABLE_ESP_MDNS)
 #define HAS_ESP_MDNS
@@ -197,7 +200,7 @@ void setup() {
     disp->startFrame();
   #ifdef FARSCAPE_WEB
     disp->setColor(UIColor::primary_txt);
-    disp->drawXbm((disp->width() - 120) / 2, (disp->height() - 14) / 2, serenity_mark, 120, 14);
+    disp->drawXbm((disp->width() - 120) / 2, (disp->height() - 14) / 2, baphomet_mark, 120, 14);
   #else
   #ifdef ST7789
     disp->setTextSize(2);
@@ -399,8 +402,53 @@ static void loopDuringDisplayRefresh() {
 }
 #endif
 
+#ifdef SERENITY_PET
+#include <Preferences.h>
+SerenityPet pet;
+static void petLoop() {
+  static Preferences prefs;
+  static bool ready = false;
+  static uint32_t writeAt = 0;
+  uint32_t now = millis();
+  if (!ready) {
+    if (!prefs.begin("serenityPet", false)) return;
+    ready = true;
+    SerenityPet::Save saved;
+    const size_t length = prefs.getBytesLength("state");
+    if (length == sizeof(SerenityPet::Legacy)) {
+      auto& legacy = static_cast<SerenityPet::Legacy&>(saved);
+      if (prefs.getBytes("state", &legacy, length) == length && legacy.version == 1) {
+        saved.version = 2;
+        pet.dirty = true;
+      }
+    } else if (length == sizeof(saved) && prefs.getBytes("state", &saved, length) != length) {
+      saved = SerenityPet::Save{};
+    }
+    if (saved.valid()) pet.s = saved;
+    else pet.s.id = esp_random() | 1;
+    pet.minute = now;
+  }
+  pet.tick(now, rtc_clock.getCurrentTime(), the_mesh.farscape.tzMinutes());
+  if (pet.s.enabled) {
+    pet.poll(now, [](const uint8_t* key, const char* msg) {
+      auto c = the_mesh.lookupContactByPubKey(key, 32);
+      uint32_t ack = 0, timeout = 0;
+      bool sent = c && the_mesh.sendMessage(*c, rtc_clock.getCurrentTime(), 0, msg, ack, timeout) != MSG_SEND_FAILED;
+      return SerenityPet::Delivery{sent, ack, timeout};
+    });
+  }
+  if (pet.dirty && int32_t(now-writeAt)>=0) {
+    pet.dirty = prefs.putBytes("state", &pet.s, sizeof(pet.s)) != sizeof(pet.s);
+    writeAt = now + 5000;
+  }
+}
+#endif
+
 void loop() {
   loopCore();
+#ifdef SERENITY_PET
+  petLoop();
+#endif
 #ifdef DISPLAY_CLASS
   ui_task.loop();
 #endif

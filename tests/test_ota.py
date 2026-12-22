@@ -23,8 +23,8 @@ class PublishTests(unittest.TestCase):
             git("init", "-q", "--bare", str(remote))
             git("init", "-q")
             git("remote", "add", "origin", str(remote))
-            name = "serenity-heltec_v4_companion_radio_web.bin"
-            old = assets / "serenity-old_companion_radio_web.bin"
+            name = "baphomet-heltec_v4_companion_radio_web.bin"
+            old = assets / "baphomet-old_companion_radio_web.bin"
             old.write_bytes(b"old")
             (assets / name).write_bytes(b"first")
             (assets / name.replace(".bin", "-merged.bin")).write_bytes(b"merged")
@@ -35,6 +35,6 @@ class PublishTests(unittest.TestCase):
             old.unlink()
             (assets / name).write_bytes(b"second")
             publish("v0.7.4-1.19.0")
-            self.assertEqual(git("ls-tree", "--name-only", "origin/ota").splitlines(), [".serenity-ota", name])
+            self.assertEqual(git("ls-tree", "--name-only", "origin/ota").splitlines(), [".baphomet-ota", name])
             self.assertEqual(git("show", "origin/ota:" + name), "second")
-            self.assertEqual(git("show", "origin/ota:.serenity-ota"), "v0.7.4-1.19.0")
+            self.assertEqual(git("show", "origin/ota:.baphomet-ota"), "v0.7.4-1.19.0")

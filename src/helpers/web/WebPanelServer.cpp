@@ -16,7 +16,7 @@
 #include <Utils.h>
 
 #include "CaptivePortal.h"
-#include "EastMeshFavicon.h"
+#include "BaphometFavicon.h"
 #include "Recovery.h"
 
 // The Farscape companion's pages, served over plain HTTP on port 80. Without TLS there is
@@ -261,7 +261,7 @@ bool WebPanelServer::start() {
   }
 
   httpd_uri_t index_uri = {.uri = "/", .method = HTTP_GET, .handler = &WebPanelServer::handleIndex, .user_ctx = &_route_context};
-  httpd_uri_t wordmark_uri = {.uri = "/serenity.svg", .method = HTTP_GET, .handler = &WebPanelServer::handleWordmark, .user_ctx = &_route_context};
+  httpd_uri_t wordmark_uri = {.uri = "/baphomet.svg", .method = HTTP_GET, .handler = &WebPanelServer::handleWordmark, .user_ctx = &_route_context};
   httpd_register_uri_handler(_server, &wordmark_uri);
   httpd_uri_t favicon_uri = {.uri = "/favicon.ico", .method = HTTP_GET, .handler = &WebPanelServer::handleFavicon, .user_ctx = &_route_context};
   httpd_uri_t app_uri = {.uri = "/app", .method = HTTP_GET, .handler = &WebPanelServer::handleApp, .user_ctx = &_route_context};
@@ -479,8 +479,8 @@ esp_err_t WebPanelServer::handleFavicon(httpd_req_t* req) {
   httpd_resp_set_hdr(req, "Cache-Control", "max-age=86400");
   markCloseAfterSend(req);
   return finishAndClose(req, httpd_resp_send(req,
-                                             reinterpret_cast<const char*>(eastmesh_web_assets::kFaviconPng),
-                                             eastmesh_web_assets::kFaviconPngLen));
+                                             reinterpret_cast<const char*>(baphomet_web_assets::kFaviconPng),
+                                             baphomet_web_assets::kFaviconPngLen));
 }
 
 esp_err_t WebPanelServer::handleApp(httpd_req_t* req) {

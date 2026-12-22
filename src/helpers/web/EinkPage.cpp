@@ -369,14 +369,14 @@ void formPage(Writer& w, const Source& src, const Context& ctx, int track, const
   w.raw("\">Cancel</a></div></form></body></html>");
 }
 
-void timeline(Writer& w, const Source& src, const Context& ctx, const Query& q) {
+void messagesPage(Writer& w, const Source& src, const Context& ctx, const Query& q) {
   Page p;
   pickPage(src, q, p);
   const int track = q.track;
   // Keep room for the closing part, whatever the messages take.
   const size_t reserve = 900;
 
-  head(w, "Timeline");
+  head(w, "Messages");
   if (q.autoUpdate && p.latest) {
     // Plain ES3 for old browsers. Reload only when the stamp changes (or the session ended); any
     // other error waits for the next check. The n parameter keeps the browser from using its cache.
@@ -402,7 +402,7 @@ void timeline(Writer& w, const Source& src, const Context& ctx, const Query& q) 
     link(w, src, track, nullptr, nullptr, true);
     w.raw("\"></noscript>");
   }
-  w.raw("</head><body><header><h1>Serenity timeline</h1><p class=\"status\">");
+  w.raw("</head><body><header><h1>Baphomet messages</h1><p class=\"status\">");
   w.esc(ctx.device != nullptr ? ctx.device : "");
   w.raw(kDot);
   w.raw("updated ");
@@ -684,7 +684,7 @@ size_t renderPage(const Source& src, const Context& ctx, const char* query, char
     formPage(w, src, ctx, q.write, nullptr, nullptr, nullptr, true);
     return w.len();
   }
-  timeline(w, src, ctx, q);
+  messagesPage(w, src, ctx, q);
   return w.len();
 }
 
@@ -716,7 +716,7 @@ size_t renderStamp(const Source& src, const Context& ctx, const char* query, cha
 size_t renderSignIn(const char* error, char* buf, size_t cap) {
   Writer w(buf, cap);
   head(w, "Sign in");
-  w.raw("</head><body><header><h1>Serenity</h1><p class=\"status\">E-reader page</p></header>");
+  w.raw("</head><body><header><h1>Baphomet</h1><p class=\"status\">E-reader page</p></header>");
   if (error != nullptr) {
     w.raw("<p class=\"error\">");
     w.esc(error);

@@ -1,4 +1,4 @@
-# Serenity Web Companion
+# Baphomet Web Companion
 
 The `*_companion_radio_web` builds are MeshCore companion radios with a chat page built in. The radio joins your Wi-Fi, or opens its own setup network when it can't, and any browser on that network can open it to read and send messages. No app or computer needs to stay connected.
 
@@ -26,7 +26,7 @@ Use your board's build from [Supported boards](#supported-boards) in place of `h
 Open **Settings → Firmware** and press **Check for updates**. The browser needs access to both GitHub and your node. On the setup network, join the radio to your home Wi-Fi first if your browser has no internet connection. The node itself only needs to be reachable from the browser.
 
 1. Review the available version, file size and **Release notes**. The Settings tab shows a dot when an update is available.
-2. Press **Download and install** and confirm. Keep the page open and the node powered. The browser downloads the exact board variant from the Serenity repository on GitHub and checks its SHA-256 against the latest stable GitHub Release. The device checks it again before activating the image.
+2. Press **Download and install** and confirm. Keep the page open and the node powered. The browser downloads the exact board variant from the Baphomet repository on GitHub and checks its SHA-256 against the latest stable GitHub Release. The device checks it again before activating the image.
 3. The page reconnects after reboot. Sign in again if prompted and check the installed versions. If the connection drops during upload, check the running version before retrying.
 
 Checks run when opening the companion. After a check finds no newer release, this browser skips automatic checks for 24 hours. You can turn off automatic checks here or check manually at any time. GitHub sees the browser’s IP address during checks and the board filename during downloads. Device credentials stay on the local network. Use a trusted network because the page and local upload use HTTP.
@@ -92,7 +92,7 @@ None of these builds has been tested on hardware yet. They all compile, except t
 ## First setup
 
 1. Flash the build and power the radio.
-2. With no Wi-Fi saved, it opens an open network called **Serenity-XXXX** (`XXXX` is the start of its public key). Join it.
+2. With no Wi-Fi saved, it opens an open network called **Baphomet-XXXX** (`XXXX` is the start of its public key). Join it.
 3. Most phones, tablets and laptops then show a sign-in window with the radio's landing page (see [The setup network's sign-in page](#the-setup-networks-sign-in-page)). Tap **Set up Wi-Fi**. If nothing pops up, open `http://192.168.4.1/`.
 4. The companion opens automatically unless you previously saved a web password.
 5. In **Settings → Wi-Fi**, enter your network name and password and press **Save and connect**. The page waits for the device to join, then shows its address on your network, such as `http://192.168.1.50/`, with a bar at the top to copy it. The setup network stays up a few minutes for anyone still on it, then closes.
@@ -107,7 +107,7 @@ The home screen shows **Setup 192.168.4.1** when the setup network is active and
 
 On e-ink home screens, the clock, unread count, IP address and LoRa noise floor appear together. The clock uses the radio's time zone. The address shows the setup network when it's active.
 
-On small displays, unread messages appear oldest first. A short press advances the preview. Open **Message history** from the radio's home screens to browse the last 32 previews, including messages you've dismissed. This list is kept while the radio is running. On T-Deck, use **Chats** or **Timeline** to revisit messages.
+On small displays, unread messages appear oldest first. A short press advances the preview. Open **Message history** from the radio's home screens to browse the last 32 previews, including messages you've dismissed. This list is kept while the radio is running. On T-Deck, use **Chats** to revisit messages.
 
 Under **Settings → Display**, preview the idle screen and set the timeout, text size, inversion, and when message previews are visible. The default timeout is one minute on a fresh install. Choose **Never** to disable automatic sleep.
 
@@ -122,13 +122,13 @@ The browser, radio displays and e-reader use the time zone in **Settings → Tim
 While the open setup network is up, the device answers every name lookup on it with its own address, so a phone's "is there internet?" check reaches the radio, and the phone shows its sign-in window ("Sign in to network" on Android) with the landing page. Any web address typed on the setup network also leads there.
 
 - The landing page links to the sign-in for Wi-Fi setup, and gives the address to open for chatting, with a **Copy** button.
-- The sign-in window is a cut-down browser: an iPhone or iPad forgets your sign-in when it closes, and it may close when you switch apps. Setting up Wi-Fi works there; for chatting, open `http://192.168.4.1/` in Safari, Chrome or another browser. In Safari, **Share → Add to Home Screen** creates a shortcut with the Serenity S icon. Re-add an older shortcut if it still shows a page preview.
+- The sign-in window is a cut-down browser: an iPhone or iPad forgets your sign-in when it closes, and it may close when you switch apps. Setting up Wi-Fi works there; for chatting, open `http://192.168.4.1/` in Safari, Chrome or another browser. In Safari, **Share → Add to Home Screen** creates a shortcut with the Baphomet S icon. Re-add an older shortcut if it still shows a page preview.
 - **Done** tells the device that this phone is finished: from then on, its check is told the network works, so it stays on the setup network without asking again. The device remembers that by the phone's address until the setup network closes.
 - The network kept on with a password (below) doesn't do this, so phones aren't asked every time they join it.
 
 ### Keeping the device's own network on
 
-The device can keep its **Serenity-XXXX** network up all the time, alongside your Wi-Fi, so a phone, e-reader or games console can reach the radio wherever it is, with or without your Wi-Fi. In **Settings → Wi-Fi → The device's own network**, tick **Keep it on, even when Wi-Fi works**, choose a password (8 to 63 characters) and press **Save**. From the CLI: `set setup.ap.pwd <password>`, then `set setup.ap always`.
+The device can keep its **Baphomet-XXXX** network up all the time, alongside your Wi-Fi, so a phone, e-reader or games console can reach the radio wherever it is, with or without your Wi-Fi. In **Settings → Wi-Fi → The device's own network**, tick **Keep it on, even when Wi-Fi works**, choose a password (8 to 63 characters) and press **Save**. From the CLI: `set setup.ap.pwd <password>`, then `set setup.ap always`.
 
 - While it's kept on, the network needs that password. When it isn't kept on, the setup network stays open as before.
 - On it, the device is at `http://192.168.4.1/`. Devices on it can reach the radio but not your Wi-Fi or the internet.
@@ -148,15 +148,16 @@ The device can keep its **Serenity-XXXX** network up all the time, alongside you
 - Press and hold a chat, channel or contact in the list (or right-click it), or use **⋯** in a chat's header, for its menu:
     - **Delete message history** removes the conversation's messages from the device and from every browser showing the page, after asking.
     - **Remove contact** (or channel, room server, repeater or sensor) removes it from the radio. Its messages stay until you delete them.
-- For **room servers**, open **⋯ → Log in to room** from a saved room’s chat or its entry in Contacts. Enter the room password (up to 15 UTF-8 bytes), or leave it blank if the room allows guests. Use trusted Wi-Fi because the browser talks to the radio over plain HTTP. Serenity does not save the password. Wait for confirmation before opening the chat. No reply can mean the room is out of range or silently declined the login.
-- **Big bubbles** are available in Chats and Timeline. Hold or right-click a message to enlarge it. In Chats you can also tap the message and choose **Enlarge**. Swipe sideways or use the arrow keys to read other messages in the same conversation. Choose **Reply** to write in large type, or tap the counter beside **Send** to enlarge a new message. Closing the editor keeps your draft.
-- **Timeline** shows every channel and conversation as a row, with each message placed at the time it was sent, as in Farscape's timeline. Drag sideways (or scroll sideways on a trackpad) to move through time, and set how much time is shown with **Span**, from 1 minute to 24 hours; pinch on a trackpad or Ctrl+scroll zooms too. **Latest** keeps the newest messages in view. Tap a message to see all of it with its time, and tap a row's name (or an empty part of the row) to choose where the box at the bottom sends. Farscape's playback, track colours, hiding, reordering, groups and row heights are left out.
+- For **room servers**, open **⋯ → Log in to room** from a saved room’s chat or its entry in Contacts. Enter the room password (up to 15 UTF-8 bytes), or leave it blank if the room allows guests. Use trusted Wi-Fi because the browser talks to the radio over plain HTTP. Baphomet does not save the password. Wait for confirmation before opening the chat. No reply can mean the room is out of range or silently declined the login.
+- **Big bubbles** are available in Chats. Hold or right-click a message to enlarge it. In Chats you can also tap the message and choose **Enlarge**. Swipe sideways or use the arrow keys to read other messages in the same conversation. Choose **Reply** to write in large type, or tap the counter beside **Send** to enlarge a new message. Closing the editor keeps your draft.
+- **Find messages** searches the open conversation by message text and sender. Clear the field to restore the full chat.
+- **Settings → Aquarium** opens the [pet controls](aquarium.md) for the radio. All connected browsers share the same pet.
 - **Contacts** lists everything the radio knows, including repeaters and sensors. **Message** opens a direct conversation with a companion or room server, and **⋯** (or holding the row) opens the same menu as in Chats.
 - **Settings** groups controls under Device, Messaging, Connections and Maintenance. Choose a section in the sidebar, or use **Jump to…** on narrow screens. The page has the device name, adverts, Wi-Fi (and keeping the device's own network on), the shared time zone, contacts, the web password, firmware updates (use `firmware.bin`, not the merged file) and restart.
 - **Settings → Radio** lets you set up a node from a browser. Pick a regional preset or enter the frequency in MHz, bandwidth in kHz, spreading factor, coding rate and path hash size. Presets use the same list as the T-Deck. They retain your TX power and client repeat choice, and keep the saved path hash size if the preset omits it. Check your local mesh settings, antenna band and legal power limit. On amplified boards, including the Heltec V4, output can exceed the TX power setting.
     - Press **Save radio** and confirm to apply the settings immediately. Wi-Fi stays available if the new settings leave you unable to hear your mesh. **Discard edits** restores the latest saved values before you apply changes.
     - Client repeat only works on frequencies allowed by the firmware. If the new frequency is rejected, turn off client repeat or choose a permitted frequency.
-- **Settings → Firmware** lists the Serenity and MeshCore versions separately. Release tags put Serenity first, followed by MeshCore, for example `v0.8.0-1.19.0`.
+- **Settings → Firmware** lists the Baphomet and MeshCore versions separately. Release tags put Baphomet first, followed by MeshCore, for example `v0.8.0-1.19.0`.
 - **Settings → Contacts** shows how many contacts the radio holds and sets which nodes it saves when it hears them advertise (MeshCore's auto-add settings, the same ones the MeshCore app sets):
     - **Only save the kinds of node ticked below**: off, the radio saves every node it hears. On, it saves only the ticked kinds: companions, repeaters, room servers and sensors.
     - **Save nodes heard**: at any distance, only directly, or up to a number of hops away.
@@ -195,7 +196,7 @@ When the radio has a previous firmware image recorded by its web updater, **Firm
 
 ![The e-reader page: black-and-white messages, oldest first, with Earlier and Refresh buttons, conversation borders and a Reply button under each](./_assets/companion_web_eink.png)
 
-![Timeline showing messages by conversation and time](./_assets/companion_web_timeline.png)
+![Aquarium settings](./_assets/companion_web_aquarium.png)
 
 ![Contacts, with each contact's type, route and when it was last heard](./_assets/companion_web_contacts.png)
 
@@ -222,18 +223,11 @@ The timestamps are milliseconds since startup. Once the main loop runs, the firm
 
 The T-Deck build lets you chat on the T-Deck itself, with its touch screen, keyboard and trackball, without a phone or browser. It uses the same message history, contacts and channels as the web page, which works alongside it: a message sent from either shows up on both.
 
-The screen has four tabs along the top, **Timeline**, **Chats**, **Contacts** and **Device**, with the clock, battery and Wi-Fi state on the right. It starts on the Timeline.
+The screen has three tabs along the top, **Chats**, **Contacts** and **Device**, with the clock, battery and Wi-Fi state on the right. It starts on Chats.
 
-- **Timeline** works as on the web page: every channel and conversation is a row, with each message placed at the time it was sent, the time along the top and a line at now. Channels come first in slot order, then direct conversations and rooms, newest first. The selected row is the one you write to.
-    - Roll the trackball up or down to choose a row, and left or right to slide back or forward through time. A slow roll moves one row or a little time at a time and a quicker one goes further, but rows from a quick roll are handed out a row or two a frame rather than all at once, and sliding through time has a top speed, so a hard roll doesn't jump; a quick sideways flick glides on for a moment. Each roll keeps to the direction it started in, so a slightly crooked roll up doesn't also slide sideways. Moving forward back to the newest messages follows them again: the top left shows **live** while it does, and a **now** button when it doesn't; tap it (or **Now** at the bottom) to go back to now. While it's live, a small roll back doesn't leave now, so the view stays put until you mean to look back.
-    - Press **+** or **-** (typed with Alt or Sym, as the keys show) to show less or more time, from 1 minute to 24 hours, or use the menu below. It starts at an hour. While you're typing a message, **+** and **-** go into the message instead.
-    - Type to write to the selected row, and press Enter (or the trackball) to send. The box at the bottom shows who it goes to and how many bytes are left.
-    - With nothing typed, the trackball (or Enter) opens a menu: open the selected conversation to read its messages in full, read its messages in big bubbles, write in a big bubble, zoom in or out, go back to the newest, or go to another tab.
-    - **Big bubble**, as in Farscape: tap a message (or choose **Read in big bubbles**) to show it on its own in the largest type that fits, with where it is in its conversation (**3 of 12**). Roll the trackball, swipe it sideways or use **<** and **>** to step through the conversation's messages. **Reply**, the trackball, Enter or simply typing turns it into a big reply bubble: a large text box in the colours of a message you send, starting with `@[name]` in a channel or room. Enter or **Send** sends it; **Back**, Backspace on an empty box or tapping outside it goes back with the draft kept. **Write in a big bubble** in the menu writes to the selected row the same way.
-    - Messages that would overlap stack below each other, up to four deep. A dot by a name means it has unread messages.
-    - **By touch:** tap a row to choose it, and tap the name of the chosen row to open its conversation. Tap a message to open it in the big bubble. Drag sideways to move through time, up or down to scroll the rows, and pinch to zoom. The buttons at the bottom zoom out (**-**) and in (**+**), go back to the newest (**Now**) and open the menu; while you're typing, a **Send** button takes their place.
+- **Device → Settings → Aquarium** controls care, colours, visitors, breeding and travel. Choose a saved chat contact as the destination.
 - **Quick settings:** hold the trackball down for half a second on any screen, or tap the clock and battery at the top right, for screen brightness, the keyboard light, turning the screen off and the rest of Settings. Roll to choose, roll sideways (or tap **-** and **+**) to change, and hold the trackball again, press Backspace or tap outside to close. A short click acts when the trackball is let go.
-- Elsewhere, tap a tab to go to it and tap anything in a list to open it, or roll the trackball left or right to change tab (one tab a roll) (left from Chats goes back to the Timeline), up or down to move through a list, and press it (or Enter) to open what's selected.
+- Elsewhere, tap a tab to go to it and tap anything in a list to open it, or roll the trackball left or right to change tab (one tab a roll), up or down to move through a list, and press it (or Enter) to open what's selected.
 - **Chats** lists every channel and each direct conversation or room server in the history, newest first, with the last message and an unread count. The Chats tab shows the total unread.
 - **Contacts** lists every contact the radio holds, as the page and the apps do: favourites (marked **\***) first, then the most recently heard, each with its type, route and when it was last heard. Opening a companion or room server starts a direct conversation; repeaters and sensors can't be messaged.
 - In either list, typing searches by name; Backspace removes letters from the search. Drag the list to scroll it.
@@ -241,7 +235,7 @@ The screen has four tabs along the top, **Timeline**, **Chats**, **Contacts** an
 - **Device** shows the device name, the web page's address (or the setup network to join), Wi-Fi, radio settings, battery and counts. From there you can send an advert to nearby nodes or across the mesh, set up Wi-Fi (network name, then password; an empty name forgets the network), run any [CLI](#cli) command, such as `get wifi.status` or `reboot`, and open **Settings**.
 - **Settings** (tap a setting, or roll to it and click, to change it; rolling sideways steps a value up or down; Backspace goes back; it's kept on the device). The list scrolls:
     - **Radio preset**: the MeshCore community's suggested radio settings, as the MeshCore apps list them (frequency, spreading factor, bandwidth and coding rate, and the path hash size where the preset sets one). The one in use is marked. Choose one and click or tap it again to set the radio; it changes straight away. Settings made another way show as **Custom**.
-    - **Text size**: Normal, Large or Extra large. The Timeline's rows and messages, the Chats and Contacts lists and conversations grow; the tabs, buttons and Device screen keep their size.
+    - **Text size**: Normal, Large or Extra large. The Chats and Contacts lists and conversations grow; the tabs, buttons and Device screen keep their size.
     - **Brightness**: the screen's backlight, in eight steps.
     - **Keyboard light**: off, low, medium or high. It goes off with the screen and comes back with it. It needs keyboard firmware that takes the command, as LilyGo's has since 2023; Alt+B on the keyboard also turns it on and off.
     - **Screen turns off after**: 30 seconds to 10 minutes, or never (a minute to start with).
@@ -252,7 +246,7 @@ The screen has four tabs along the top, **Timeline**, **Chats**, **Contacts** an
     - **Trackball speed**: slow, normal or fast.
     - **Touch screen**: off ignores touches (the trackball and keyboard still work). **Calibrate the touch screen** is here too.
     - **Reset settings** (click twice) puts these back, apart from the radio.
-- New messages light the screen and show for a few seconds at the bottom (not on the Timeline while it follows the newest messages, where they appear in their row); Settings can turn either off. Tap one to dismiss it. After a minute without input, the screen shows the clock or turns off, according to the web display settings. Any key, touch or trackball move wakes it without acting on it.
+- New messages light the screen and show for a few seconds at the bottom; Settings can turn either off. Tap one to dismiss it. After a minute without input, the screen shows the clock or turns off, according to the web display settings. Any key, touch or trackball move wakes it without acting on it.
 - Text is drawn smoothed in DejaVu Serif (rendered into the firmware by `tools/build-tdeck-fonts.py`). The fonts only have plain letters, digits and punctuation. Accented letters are shown without their accents, and emoji and other scripts show as a small box. Typing is limited to what the keyboard gives (Alt and Sym for digits and symbols).
 - If taps land in the wrong place (or the screen is the other way round), choose **Device**, **Settings**, then **Calibrate the touch screen** with the trackball, and tap the middle of each of the three crosses. The result is kept on the device. Touch hasn't been tried on hardware yet, so this is the fix if it's off. The bottom of the Device tab says whether the touch screen and keyboard were found.
 - There's no sound. After a restart the messages kept from before count as read.
@@ -316,3 +310,7 @@ python3 tools/build-companion-panel.py
 to regenerate `src/helpers/web/CompanionPanelHtml.h`, and commit both. To try the page without a device, run `python3 tools/companion-panel-mock.py` and open `http://127.0.0.1:8080/`. The mock answers the same requests as the firmware, with made-up contacts and traffic. With `--setup-network` it starts with no Wi-Fi saved, as on the setup network: `/portal` is the landing page, and requests sent with another site's `Host` header (a phone's check, such as `curl -H 'Host: captive.apple.com' http://127.0.0.1:8080/hotspot-detect.html`) get the captive portal's answers. After **Save and connect** it takes a few seconds to "join" and keeps the setup network up for five minutes.
 
 The page avoids features missing from Safari 15 (iOS 15), such as `<dialog>`, `color-mix()` and `dvh` units, and falls back where `requestSubmit()` is missing.
+
+## Aquarium test builds
+
+See [Aquarium](aquarium.md) for supported boards, setup, visits and recovery.

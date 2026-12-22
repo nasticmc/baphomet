@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Serenity</title>
+<title>Baphomet</title>
 <link rel="icon" type="image/png" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/favicon.ico">
 <style>
@@ -140,36 +140,7 @@ nav button[aria-pressed=true]{background:var(--active)}
 .contact .info{flex:1;min-width:0}
 .contact .title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .contact .preview{color:var(--muted);font-size:13px}
-.tl-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--surface);min-height:52px;flex-wrap:wrap}
-.tl-zoom{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
-.tl-zoom input{width:140px;min-height:0;padding:0}
-.tl-zoom output{min-width:34px;color:var(--ink);font-variant-numeric:tabular-nums}
-.tl-bar button[aria-pressed=true]{background:var(--active);border-color:var(--accent)}
-.board{flex:1;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none;--namew:150px}
-.board.dragging{cursor:grabbing}
-.tl-row{display:flex;border-bottom:1px solid var(--border);min-height:64px}
-.tl-row.ruler{position:sticky;top:0;z-index:3;min-height:30px;background:var(--surface)}
-.tl-name{flex:none;width:var(--namew);position:relative;z-index:2;display:flex;align-items:flex-start;padding:6px;background:var(--surface);border-right:1px solid var(--border)}
-.tl-name button{width:100%;min-height:30px;text-align:left;padding:4px 8px;border-left:4px solid var(--track);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
-.tl-row.active .tl-name button{background:var(--active);border-color:var(--accent);border-left-color:var(--track)}
-.tl-lane{flex:1;position:relative;overflow:hidden;min-width:0;background:var(--tint,transparent)}
-.tl-row.active .tl-lane{box-shadow:inset 0 0 0 2px var(--accent)}
-.tl-tick{position:absolute;top:0;bottom:0;width:1px;background:var(--border);opacity:.45}
-.tl-label{position:absolute;top:7px;font:12px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted);white-space:nowrap;padding-left:4px}
-.tl-label.day{color:var(--ink);font-weight:700}
-.tl-now{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);opacity:.8}
-.clip{position:absolute;padding:3px 8px;border-radius:9px;background:var(--bubble);border:1px solid var(--border);border-left:4px solid var(--sender,var(--border));font-size:13px;line-height:1.35;cursor:pointer;overflow-wrap:anywhere;box-shadow:0 1px 3px rgba(0,0,0,.25)}
-.clip .body{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.clip.out{background:var(--out)}
-.clip.failed{border-color:var(--bad)}
-.clip.open{z-index:1}
-.clip.open .body{display:block}
-.clip .who{font-weight:700;color:var(--sender,var(--ink));margin-right:4px}
-.clip .when{display:none;font-size:11px;color:var(--muted);margin-top:2px}
-.clip.open .when{display:block}
-.tl-empty{color:var(--muted);padding:24px 16px}
-.composer .to{flex:none;max-width:30%;align-self:center;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:4px solid var(--track,var(--border));padding-left:6px}
-.conv,.contact,.msg .text,.clip{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.conv,.contact,.msg .text{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .sheet-back{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55)}
 .sheet{width:100%;max-width:440px;max-height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,.4)}
 .sheet.reader{max-width:760px;background:var(--bubble);border-left-width:5px;border-radius:22px;padding:clamp(14px,3vw,32px)}
@@ -202,11 +173,6 @@ nav button[aria-pressed=true]{background:var(--active)}
   nav button .label{display:none}
   .node{display:none}
   .msg{max-width:90%}
-  .board{--namew:92px}
-  .tl-name{padding:4px}
-  .tl-name button{font-size:13px;padding:4px 6px}
-  .tl-zoom input{width:110px}
-  .tl-bar .tl-step{display:none}
 }
 @media (max-width:360px){
   #netpill{width:10px;height:10px;flex:none;padding:0;background:currentColor;font-size:0}
@@ -236,13 +202,12 @@ nav button[aria-pressed=true]{background:var(--active)}
 <body>
 <div class="app" id="app">
   <header>
-    <span class="wordmark" style="width: min(28vw, 144px)"><img class="brand" src="/serenity.svg" width="805" height="90" alt="Serenity"></span>
+    <span class="wordmark" style="width: min(28vw, 144px)"><img class="brand" src="/baphomet.svg" width="805" height="90" alt="Baphomet"></span>
     <span class="node" id="node"></span>
     <span class="pill" id="netpill">Connecting…</span>
     <span class="spacer"></span>
     <nav>
       <button id="tabChats" aria-pressed="true" title="Chats">💬<span class="label"> Chats</span></button>
-      <button id="tabTimeline" aria-pressed="false" title="Timeline">🎞️<span class="label"> Timeline</span></button>
       <button id="tabContacts" aria-pressed="false" title="Contacts">👥<span class="label"> Contacts</span></button>
       <button id="tabSettings" aria-pressed="false" title="Settings">⚙<span class="label"> Settings</span><span id="fwBadge" hidden title="Update available" style="color:var(--accent)"> ●</span></button>
     </nav>
@@ -268,6 +233,7 @@ nav button[aria-pressed=true]{background:var(--active)}
         </div>
         <button id="convMenuBtn" class="hidden" type="button" title="Options for this chat" aria-label="Options for this chat">⋯</button>
       </div>
+      <input id="findMessage" type="search" class="hidden" aria-label="Find messages" placeholder="Find messages or senders" style="margin:6px 12px">
       <div class="msgs" id="msgs"><div class="empty">Pick a channel or contact to start.</div></div>
       <div class="sending hidden"></div>
       <form class="composer hidden" id="composer">
@@ -278,25 +244,6 @@ nav button[aria-pressed=true]{background:var(--active)}
     </section>
   </div>
 
-  <div class="main hidden" id="timeline">
-    <section class="pane">
-      <div class="tl-bar">
-        <label class="tl-zoom">Span <input type="range" id="tlZoom" min="0" max="1000" step="1" aria-label="Time span shown"><output id="tlSpan"></output></label>
-        <span class="spacer"></span>
-        <button id="tlEarlier" class="tl-step" title="Show earlier" aria-label="Show earlier">◀</button>
-        <button id="tlLater" class="tl-step" title="Show later" aria-label="Show later">▶</button>
-        <button id="tlLive" aria-pressed="true" title="Keep the newest messages in view">Latest</button>
-      </div>
-      <div class="board" id="board"></div>
-      <div class="sending hidden"></div>
-      <form class="composer" id="tlComposer">
-        <span class="to" id="tlTo"></span>
-        <textarea id="tlText" rows="1" placeholder="Message" aria-label="Message"></textarea>
-        <button type="button" class="count" id="tlCount" title="Write in a big bubble" aria-label="Write in a big bubble"></button>
-        <button class="primary" type="submit">Send</button>
-      </form>
-    </section>
-  </div>
 
   <div class="main hidden" id="contacts">
     <section class="pane">
@@ -318,6 +265,23 @@ nav button[aria-pressed=true]{background:var(--active)}
       <div id="settingsLinks"></div>
     </aside>
     <div class="page" id="settingsPage">
+      <section id="tank" data-group="Pet">
+        <h3>Aquarium</h3>
+        <div class="note">Choose Show clock under display settings to see your fish when idle. Visits use direct messages. Aquarium RX keeps a copy and returns your fish.</div>
+        <div class="row"><button id="petPower">Enable pet</button><button id="petHost">Allow visitors</button></div>
+        <div id="petBody" hidden>
+          <div style="background:linear-gradient(#124965,#092136);border-radius:12px;margin:12px 0;overflow:hidden">
+            <canvas id="reef" width="600" height="144" style="display:block;width:100%"></canvas>
+          </div>
+          <div id="petStats" role="status"></div>
+          <div class="row"><button data-care="feed">Feed</button><button data-care="clean">Clean</button><button data-care="colour">Change colour</button></div>
+          <div class="row"><button data-care="breed">Breed</button><button data-care="hatch" hidden>Retire and hatch</button><span id="nest" class="note"></span></div>
+          <div class="row"><select id="petPeer" aria-label="Destination" style="min-width:0;max-width:100%"></select></div>
+          <div class="row"><button data-care="visit">Visit</button><button data-care="recall">Recall</button><button data-care="return" hidden>Return guest</button><button data-care="recover" hidden>Recover locally</button></div>
+          <div class="note">Hatches after five minutes. Sleeps from 21:00 to 07:00 local time. Hosting accepts visits from contacts.</div>
+        </div>
+        <div class="out-line" id="petError"></div>
+      </section>
       <section data-group="Device">
         <h3>Name and adverts</h3>
         <div class="row"><label for="setName">Name</label><input id="setName" maxlength="31"><button class="primary" id="saveName">Save</button></div>
@@ -517,7 +481,7 @@ nav button[aria-pressed=true]{background:var(--active)}
       devRead = r;
       devReadRev = r.rev;
       renderConversations();
-      renderTimeline();
+
     }).catch(function () {});
   }
   // Tell the device (and so the other browsers and the screen) that a conversation is read up to its newest message.
@@ -680,7 +644,7 @@ nav button[aria-pressed=true]{background:var(--active)}
       if (contactsAt && s.contacts !== contactList.length && Date.now() - contactsAt > 30000) loadContacts();
       renderConversations();
       if (current) renderHead();
-      renderTimeline();
+
     }).catch(function () { online = false; setPill(); });
   }
 
@@ -742,7 +706,7 @@ nav button[aria-pressed=true]{background:var(--active)}
       // Compact once per batch when another client clears a long conversation.
       if (removed) store.msgs = store.msgs.filter(function (m) { return byId[m.id] === m; });
       store.cursor = r.cursor;
-      if (changed) { persist(); if(refreshBubble)refreshBubble(); if(state)health(); renderConversations(); if (current) renderMessages(); renderTimeline(); }
+      if (changed) { persist(); if(refreshBubble)refreshBubble(); if(state)health(); renderConversations(); if (current) renderMessages();  }
       // channels or settings changed by a MeshCore app, the device's screen or another browser
       if (state && r.cfg != null && r.cfg !== state.cfg) { state.cfg = r.cfg; loadState(); }
       // contacts added, removed or changed (renamed, a favourite, a new route or advert) in an app or on the radio
@@ -887,7 +851,7 @@ nav button[aria-pressed=true]{background:var(--active)}
     });
 
     var unread = all.reduce(function (s, c) { return s + c.unread; }, 0);
-    document.title = unread ? "(" + unread + ") Serenity" : "Serenity";
+    document.title = unread ? "(" + unread + ") Baphomet" : "Baphomet";
     var mark = $("markAllRead");
     mark.disabled = !unread;
     mark.title = unread ? "Mark all as read (" + unread + " unread)" : "Mark all as read (nothing unread)";
@@ -914,6 +878,8 @@ nav button[aria-pressed=true]{background:var(--active)}
 
   // ---------- one conversation
   function openConversation(key) {
+    if (current !== key) $("findMessage").value = "";
+    $("findMessage").classList.remove("hidden");
     current = key;
     showTab("chats");
     $("chats").classList.add("in-conv");
@@ -954,12 +920,19 @@ nav button[aria-pressed=true]{background:var(--active)}
     }
     if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
   }
+  function msgTs(m) { return m.ts > 1600000000 ? m.ts : Math.floor(m.at / 1000); }
+  $("findMessage").addEventListener("input", function () { renderMessages(true); });
   function renderMessages(jump) {
     var box = $("msgs");
     var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
     box.textContent = "";
     var list = store.msgs.filter(function (m) { return convKey(m) === current; });
-    if (!list.length) box.appendChild(el("div", "empty", "No messages yet. Messages heard while this page is closed still appear here, up to the device's recent history."));
+    var query = $("findMessage").value.trim().toLowerCase();
+    if (query) list = list.filter(function (m) {
+      return ((m.name || "") + " " + m.text).toLowerCase().includes(query);
+    });
+    if (!list.length && query) box.appendChild(el("div", "empty", "No matching messages."));
+    else if (!list.length) box.appendChild(el("div", "empty", "No messages yet. Messages heard while this page is closed still appear here, up to the device's recent history."));
     var lastDay = "";
     var isChannel = current.charAt(0) === "c";
     list.forEach(function (m) {
@@ -1063,7 +1036,6 @@ nav button[aria-pressed=true]{background:var(--active)}
     if (text) parts.push(text);
     return parts.filter(function (p) { return p.length; });
   }
-  // The chat and the timeline each have a composer; drafts are kept per conversation for both.
   var CH = { form: "composer", text: "text", count: "count", key: function () { return current; } };
   function updateCount(c) {
     c = c || CH;
@@ -1194,7 +1166,6 @@ nav button[aria-pressed=true]{background:var(--active)}
       updateCount(editor);
       saveDraft(editor);
       if (CH.key() === key) loadDraft(CH);
-      if (TL.key() === key) loadDraft(TL);
     }
     input.oninput = sync;
     updateCount(editor);
@@ -1453,7 +1424,7 @@ nav button[aria-pressed=true]{background:var(--active)}
       persist();
       renderConversations();
       if (current === key) renderMessages();
-      renderTimeline();
+
     }).catch(function (err) { alert("Couldn't delete it: " + err.message); });
   }
   function removeChannel(key) {
@@ -1684,7 +1655,8 @@ nav button[aria-pressed=true]{background:var(--active)}
       row.appendChild(more);
       box.appendChild(row);
     });
-    if (!list.length) box.appendChild(el("div", "empty", contactList.length ? "No matches." : "No contacts yet. Send an advert from Settings so others can find you."));
+    if (!list.length && query) box.appendChild(el("div", "empty", "No matching messages."));
+    else if (!list.length) box.appendChild(el("div", "empty", contactList.length ? "No matches." : "No contacts yet. Send an advert from Settings so others can find you."));
   }
   $("contactSearch").addEventListener("input", renderContacts);
   $("contactType").addEventListener("change", renderContacts);
@@ -1851,7 +1823,7 @@ nav button[aria-pressed=true]{background:var(--active)}
     renderOwnNetwork(w);
     renderTimeZone();
     renderAutoAdd();
-    $("fwInfo").textContent = "Serenity " + state.serenityVersion + " · MeshCore " + state.version + " · " + state.build.replace(/_companion_radio_web$/, "") + ". Message history on the device: " + state.historySize + " messages.";
+    $("fwInfo").textContent = "Baphomet " + state.serenityVersion + " · MeshCore " + state.version + " · " + state.build.replace(/_companion_radio_web$/, "") + ". Message history on the device: " + state.historySize + " messages.";
     renderMqtt();
     settingsMenu();
   }
@@ -2105,9 +2077,9 @@ nav button[aria-pressed=true]{background:var(--active)}
   // GitHub Release redirects do not permit cross-origin reads. CI publishes the same
   // OTA bytes on the ota branch. Only the release API supplies the expected digest.
   var fwCandidate = null, fwBusy = false, fwChecking = false;
-  var fwApi = "https://api.github.com/repos/eastmesh/serenity/releases/latest";
-  var fwRaw = "https://raw.githubusercontent.com/eastmesh/serenity/ota/";
-  var fwLast = "serenity-checked-", fwOpt = "serenity-auto-check";
+  var fwApi = "https://api.github.com/repos/nasticmc/baphomet/releases/latest";
+  var fwRaw = "https://raw.githubusercontent.com/nasticmc/baphomet/ota/";
+  var fwLast = "baphomet-checked-", fwOpt = "baphomet-auto-check";
   function fwButtons() {
     $("fwCheck").disabled = fwChecking || fwBusy || !state;
     $("fwInstall").disabled = fwChecking || fwBusy || !fwCandidate;
@@ -2150,7 +2122,7 @@ nav button[aria-pressed=true]{background:var(--active)}
         try { localStorage.setItem(fwLast + state.build + state.serenityVersion, Date.now()); } catch (e) {}
         return;
       }
-      var name = "serenity-" + state.build + ".bin";
+      var name = "baphomet-" + state.build + ".bin";
       var asset = release.assets.find(function (a) { return a.name === name; });
       if (!/^[A-Za-z0-9_-]+_companion_radio_web$/.test(state.build) || !asset ||
           !/^sha256:[0-9a-f]{64}$/.test(asset.digest) || !Number.isSafeInteger(asset.size) || asset.size < 100000) {
@@ -2163,7 +2135,7 @@ nav button[aria-pressed=true]{background:var(--active)}
       }
       fwCandidate = { tag: tag, name: name, size: asset.size, hash: asset.digest.slice(7), build: state.build };
       out.textContent = "Available " + tag + " · " + Math.ceil(asset.size / 1024) + " KiB";
-      $("fwNotes").href = "https://github.com/eastmesh/serenity/releases/tag/" + tag;
+      $("fwNotes").href = "https://github.com/nasticmc/baphomet/releases/tag/" + tag;
       $("fwInstall").hidden = $("fwNotes").hidden = $("fwBadge").hidden = false;
     } catch (e) {
       out.textContent = "Couldn’t check GitHub. Check internet access or try again later.";
@@ -2197,7 +2169,7 @@ nav button[aria-pressed=true]{background:var(--active)}
   $("fwInstall").onclick = async function () {
     var update = fwCandidate;
     if (!update || fwBusy || update.build !== state.build ||
-        !confirm("Install Serenity " + update.tag + " for " + update.build + "? Keep the device powered until it restarts.")) return;
+        !confirm("Install Baphomet " + update.tag + " for " + update.build + "? Keep the device powered until it restarts.")) return;
     fwBusy = true;
     fwButtons();
     $("fwOut").textContent = "Downloading and verifying…";
@@ -2252,7 +2224,7 @@ nav button[aria-pressed=true]{background:var(--active)}
     if (!f) return fwError("Choose a firmware.bin file first.");
     if (!/\.bin$/i.test(f.name) || /merged/i.test(f.name) || !f.size || (state && f.size > state.otaSize))
       return fwError("Choose a non-merged OTA image that fits the board.");
-    if (/^serenity-.*_companion_radio_web\.bin$/i.test(f.name) && f.name !== "serenity-" + state.build + ".bin")
+    if (/^baphomet-.*_companion_radio_web\.bin$/i.test(f.name) && f.name !== "baphomet-" + state.build + ".bin")
       return fwError("That release file is for another board.");
     if (!confirm("Install " + f.name + "? Keep the device powered until it restarts.")) return;
     fwBusy = true;
@@ -2260,262 +2232,116 @@ nav button[aria-pressed=true]{background:var(--active)}
     uploadFirmware(f, null);
   };
 
-  // ---------- timeline: one row per conversation, messages placed at the time they were sent
-  var MIN_SPAN = 60, MAX_SPAN = 86400, LIVE_AT = 0.85;
-  var tl = { span: 3600, start: 0, live: true, key: null, open: null };
-  try { var tlSaved = JSON.parse(localStorage.getItem("farscape-timeline") || "null"); if (tlSaved) { tl.span = tlSaved.span || tl.span; tl.key = tlSaved.key || null; } } catch (e) {}
-  tl.span = Math.min(MAX_SPAN, Math.max(MIN_SPAN, tl.span));
-  var TL = { form: "tlComposer", text: "tlText", count: "tlCount", key: function () { return tl.key; } };
-  function tlPersist() { try { localStorage.setItem("farscape-timeline", JSON.stringify({ span: tl.span, key: tl.key })); } catch (e) {} }
-  function msgTs(m) { return m.ts > 1600000000 ? m.ts : Math.floor(m.at / 1000); }
-  function hue(name) { var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; return h % 360; }
-  function timelineVisible() { return !$("timeline").classList.contains("hidden"); }
-  function fmtSpan(sec) {
-    if (sec < 3600) return Math.round(sec / 60) + "m";
-    if (sec < 86400 - 30) { var h = sec / 3600; return (h < 10 ? Math.round(h * 10) / 10 : Math.round(h)) + "h"; }
-    return "24h";
-  }
-  function syncZoom() {
-    $("tlZoom").value = String(Math.round(1000 * (1 - Math.log(tl.span / MIN_SPAN) / Math.log(MAX_SPAN / MIN_SPAN))));
-    $("tlSpan").textContent = fmtSpan(tl.span);
-    $("tlLive").setAttribute("aria-pressed", tl.live ? "true" : "false");
-  }
-  // Channels in slot order, then direct messages and rooms, newest first.
-  function tracks() {
-    var list = [], seen = {};
-    if (state) state.channels.forEach(function (c) { list.push("c:" + c.i); seen["c:" + c.i] = 1; });
-    var dms = {};
-    store.msgs.forEach(function (m) { if (m.ch == null) dms["d:" + m.peer] = m.n; });
-    Object.keys(dms).sort(function (a, b) { return dms[b] - dms[a]; }).forEach(function (k) { if (!seen[k]) { list.push(k); seen[k] = 1; } });
-    if (tl.key && !seen[tl.key] && tl.key.charAt(0) === "d") list.push(tl.key);
-    return list;
-  }
-  function selectTrack(key) {
-    tl.key = key;
-    tlPersist();
-    loadDraft(TL);
-    renderTimeline();
-  }
-  function tickStep(pxPerSec) {
-    var steps = [10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400];
-    for (var i = 0; i < steps.length; i++) if (steps[i] * pxPerSec >= 84) return steps[i];
-    return 86400;
-  }
-  function two(n) { return ("0" + n).slice(-2); }
-  function renderTimeline() {
-    if (!timelineVisible()) return;
-    var board = $("board"), top = board.scrollTop;
-    var nameW = parseFloat(getComputedStyle(board).getPropertyValue("--namew")) || 150;
-    var W = Math.max(50, board.clientWidth - nameW - 1);
-    var now = Date.now() / 1000;
-    if (tl.live) tl.start = now - tl.span * LIVE_AT;
-    var start = tl.start, end = start + tl.span, pps = W / tl.span;
-    var keys = tracks();
-    if (!tl.key || keys.indexOf(tl.key) < 0) { tl.key = keys.length ? keys[0] : null; loadDraft(TL); }
-    syncZoom();
-    var frag = document.createDocumentFragment();
-
-    // grid lines, shared by the ruler and every row
-    var step = tickStep(pps), off = ((state&&state.tz)||0)*60;
-    var ticks = [];
-    for (var t = Math.ceil((start + off) / step) * step - off; t < end; t += step) ticks.push(t);
-    function grid(lane, labels) {
-      ticks.forEach(function (t) {
-        var x = Math.round((t - start) * pps);
-        lane.appendChild(el("div", "tl-tick")).style.left = x + "px";
-        if (!labels) return;
-        var d = radioDate(t), midnight = d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0;
-        var text = midnight ? d.toLocaleDateString(undefined, { timeZone:"UTC", weekday: "short", day: "numeric", month: "short" })
-          : two(d.getUTCHours()) + ":" + two(d.getUTCMinutes()) + (step < 60 ? ":" + two(d.getUTCSeconds()) : "");
-        var l = lane.appendChild(el("div", "tl-label" + (midnight ? " day" : ""), text));
-        l.style.left = x + "px";
-      });
-      if (now >= start && now <= end) lane.appendChild(el("div", "tl-now")).style.left = Math.round((now - start) * pps) + "px";
-    }
-    var ruler = el("div", "tl-row ruler");
-    ruler.appendChild(el("div", "tl-name"));
-    var rlane = ruler.appendChild(el("div", "tl-lane"));
-    grid(rlane, true);
-    frag.appendChild(ruler);
-
-    // messages by conversation, only those that can reach into view
-    var byKey = {};
-    store.msgs.forEach(function (m) {
-      var ts = msgTs(m);
-      if (ts < start - tl.span || ts > end) return;
-      var k = convKey(m);
-      (byKey[k] || (byKey[k] = [])).push(m);
-    });
-    var lanes = [];
-    keys.forEach(function (key) {
-      var title = convTitle(key) || "?";
-      var row = el("div", "tl-row" + (key === tl.key ? " active" : ""));
-      var h = hue(title);
-      row.style.setProperty("--track", "hsl(" + h + ",65%,62%)");
-      row.style.setProperty("--tint", "hsla(" + h + ",65%,62%,.06)");
-      var name = row.appendChild(el("div", "tl-name"));
-      var btn = name.appendChild(el("button", "", title));
-      btn.type = "button";
-      btn.title = kindLabel(key) + ": " + title + " (send to this conversation)";
-      btn.setAttribute("aria-pressed", key === tl.key ? "true" : "false");
-      btn.addEventListener("click", function () { selectTrack(key); });
-      var lane = row.appendChild(el("div", "tl-lane"));
-      lane.dataset.key = key;
-      grid(lane, false);
-      var isChannel = key.charAt(0) === "c", isRoom = (contacts[key.slice(2)] || {}).type === 3;
-      var clips = [];
-      (byKey[key] || []).forEach(function (m) {
-        var ts = msgTs(m);
-        var c = el("div", "clip" + (m.out ? " out" : "") + (m.st === "failed" ? " failed" : "") + (tl.open === m.id ? " open" : ""));
-        var body = c.appendChild(el("div", "body"));
-        if (m.out) body.appendChild(el("span", "who", "You"));
-        else if (m.name && (isChannel || isRoom)) body.appendChild(el("span", "who", m.name));
-        if (!m.out && m.name) c.style.setProperty("--sender", senderColour(m.name));
-        textWithMentions(body, m.text);
-        var st = m.st === "failed" ? " · Failed" : m.st === "unconfirmed" ? " · Not confirmed" : "";
-        c.appendChild(el("div", "when", fmtDay(ts) + " " + fmtTime(ts) + st));
-        c.style.left = Math.round((ts - start) * pps) + "px";
-        c.style.maxWidth = Math.round(Math.min(300, W * 0.72)) + "px";
-        c.title = fmtTime(ts) + (m.name && !m.out ? " " + m.name : "") + ": " + m.text;
-        holdable(c, function () { bigBubble(m); });
-        c.dataset.id = m.id;
-        lane.appendChild(c);
-        clips.push(c);
-      });
-      lanes.push({ lane: lane, clips: clips });
-      frag.appendChild(row);
-    });
-    if (!keys.length) frag.appendChild(el("div", "tl-empty", "No conversations yet."));
-    board.textContent = "";
-    board.appendChild(frag);
-
-    // Stack bubbles that would overlap: read every size first, then place them.
-    lanes.forEach(function (l) {
-      l.sizes = l.clips.map(function (c) { return { x: c.offsetLeft, w: c.offsetWidth, h: c.offsetHeight }; });
-    });
-    lanes.forEach(function (l) {
-      var placed = [], bottom = 0;
-      l.sizes.forEach(function (s, i) {
-        // a bubble that would run off the right edge (the newest ones) is pulled back into view
-        if (s.x + s.w > W - 4 && s.x < W) { s.x = Math.max(0, W - 4 - s.w); l.clips[i].style.left = s.x + "px"; }
-        var y = 6, moved = true;
-        while (moved) {
-          moved = false;
-          for (var j = 0; j < placed.length; j++) {
-            var p = placed[j];
-            if (s.x < p.x + p.w + 4 && p.x < s.x + s.w + 4 && y < p.y + p.h + 3 && p.y < y + s.h + 3) { y = p.y + p.h + 3; moved = true; }
-          }
-        }
-        s.y = y;
-        placed.push(s);
-        l.clips[i].style.top = y + "px";
-        bottom = Math.max(bottom, y + s.h);
-      });
-      l.lane.style.height = Math.max(64, bottom + 8) + "px";
-    });
-    board.scrollTop = top;
-    var to = $("tlTo");
-    to.textContent = tl.key ? convTitle(tl.key) : "";
-    to.style.setProperty("--track", tl.key ? "hsl(" + hue(convTitle(tl.key) || "?") + ",65%,62%)" : "");
-    $("tlText").disabled = !tl.key;
-  }
-  var tlFrame = 0;
-  function renderTimelineSoon() {
-    if (tlFrame) return;
-    tlFrame = requestAnimationFrame(function () { tlFrame = 0; renderTimeline(); });
-  }
-  function setSpan(span, anchor) {
-    span = Math.min(MAX_SPAN, Math.max(MIN_SPAN, span));
-    if (!tl.live) {
-      // keep the time under the pointer (or the middle) where it is
-      var f = anchor == null ? 0.5 : anchor;
-      tl.start = tl.start + tl.span * f - span * f;
-    }
-    tl.span = span;
-    tlPersist();
-    renderTimelineSoon();
-  }
-  function pan(seconds) {
-    tl.live = false;
-    tl.start += seconds;
-    renderTimelineSoon();
-  }
-  $("tlZoom").addEventListener("input", function () {
-    setSpan(MIN_SPAN * Math.pow(MAX_SPAN / MIN_SPAN, 1 - Number($("tlZoom").value) / 1000));
-  });
-  $("tlEarlier").addEventListener("click", function () { pan(-tl.span / 2); });
-  $("tlLater").addEventListener("click", function () { pan(tl.span / 2); });
-  $("tlLive").addEventListener("click", function () { tl.live = true; renderTimeline(); });
-  (function () {
-    var board = $("board"), drag = null, dragEnded = 0;
-    function laneWidth() { var l = board.querySelector(".tl-lane"); return l ? l.clientWidth : board.clientWidth; }
-    board.addEventListener("pointerdown", function (e) {
-      tl.down = true;
-      if (e.button !== 0 || e.target.closest(".tl-name")) return;
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, start: tl.start, moved: false, live: tl.live };
-      if (tl.live) drag.start = Date.now() / 1000 - tl.span * LIVE_AT;
-    });
-    board.addEventListener("pointermove", function (e) {
-      if (!drag || e.pointerId !== drag.id) return;
-      var dx = e.clientX - drag.x;
-      if (!drag.moved) {
-        if (Math.abs(dx) < 6) return;
-        // a mostly vertical touch drag scrolls the rows instead
-        if (e.pointerType !== "mouse" && Math.abs(e.clientY - drag.y) > Math.abs(dx)) { drag = null; return; }
-        drag.moved = true;
-        board.classList.add("dragging");
-        try { board.setPointerCapture(e.pointerId); } catch (err) {}
-      }
-      tl.live = false;
-      tl.start = drag.start - dx / laneWidth() * tl.span;
-      renderTimelineSoon();
-    });
-    function end(e) {
-      tl.down = false;
-      if (!drag || e.pointerId !== drag.id) return;
-      if (drag.moved) dragEnded = Date.now();
-      drag = null;
-      board.classList.remove("dragging");
-    }
-    board.addEventListener("pointerup", end);
-    board.addEventListener("pointercancel", end);
-    board.addEventListener("click", function (e) {
-      // the click some browsers send at the end of a drag isn't a tap
-      if (Date.now() - dragEnded < 350) return;
-      var clip = e.target.closest(".clip");
-      if (clip && wasHeld(clip)) return;
-      if (clip) { tl.open = tl.open === clip.dataset.id ? null : clip.dataset.id; renderTimeline(); return; }
-      // a tap on an empty part of a row picks that conversation
-      var lane = e.target.closest(".tl-lane");
-      if (lane && lane.dataset.key && lane.dataset.key !== tl.key) selectTrack(lane.dataset.key);
-    }, true);
-    board.addEventListener("wheel", function (e) {
-      var x = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
-      if (e.ctrlKey) {
-        // trackpad pinch (and Ctrl+wheel) zooms around the pointer
-        e.preventDefault();
-        var lane = board.querySelector(".tl-lane"), r = lane ? lane.getBoundingClientRect() : null;
-        var f = r && r.width ? Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) : 0.5;
-        setSpan(tl.span * Math.exp(e.deltaY * 0.01), f);
-      } else if (x) {
-        e.preventDefault();
-        pan(x / laneWidth() * tl.span);
-      }
-    }, { passive: false });
-  })();
-  wireComposer(TL);
-  window.addEventListener("resize", renderTimelineSoon);
-  setInterval(function () { if (tl.live && !tl.down && !document.hidden) renderTimeline(); }, 1000);
 
   // ---------- tabs
+
+  var fishState, petBusy = false, lastPeers = "";
+  function paintFish() {
+    if (!fishState || !fishState.enabled || document.hidden || !$("tank").offsetWidth) return;
+    var p = fishState, c = $("reef").getContext("2d"), t = Date.now()/1000;
+    c.clearRect(0,0,600,144);
+    c.strokeStyle = "#60bcc6";
+    for(var i=1;i<16;i++){
+      c.beginPath(); c.arc(i*39,148-(i*53+t*17)%157,2+i%4,0,7); c.stroke();
+    }
+    // Pixel art scales with age. The glass and gravel stay still as the fish move.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) t=2;
+    for (var x=0; x<600; x+=5) {
+      var floor=132+Math.round(4*Math.sin(x/50)+2*Math.cos(x/9));
+      c.fillStyle="#153449"; c.fillRect(x,floor,5,16);
+      c.fillStyle=x%3?"#44738a":"#548f95"; c.fillRect(x,floor,5,3);
+      if (x%110<15) {
+        for (var j=0;j<5+(x%7);j++) {
+          c.fillStyle=x%2?"#228679":"#45b396";
+          c.fillRect(x+Math.round(4*Math.sin(j/3+t+x)),floor-4*(j+1),4,4);
+        }
+      }
+    }
+    function pigment(n, fallback) {
+      if(n===6 || n==null)return fallback;
+      if(n>=8)return "hsl("+((n-8)*1.5)+",85%,57%)";
+      return ["#ff6055","#ff9326","#facf3d","#52d69c","#2dd1ed","#d986fe"][n];
+    }
+    function swim(y,genes,phase,adult) {
+      var a=t/4+phase, x=300+220*Math.sin(a), size=adult?7:4;
+      c.save(); c.translate(x,y+4*Math.sin(3*a)); c.scale(Math.cos(a)<0?-size:size,size);
+      var rows=["      ###    "," #  #######  "," ## #####o## "," ########### "," ## ######## "," #  #######  ","      ###    "];
+      rows.forEach(function(row,j){
+        for(var i=0;i<row.length;i++){
+          if(row[i]===" " || (i===1 && Math.floor(t*4)%2 && (j===1 || j===5)))continue;
+          c.fillStyle=row[i]==="o"?pigment(genes[2],"#0a2639"):
+            (i===5 || i===7) && j>=2 && j<=4?pigment(genes[1],"#ffe4a9"):pigment(genes[0],"#ddf5fa");
+          c.fillRect(i-6,j-3,1.04,1.04);
+        }
+      });
+      c.restore();
+    }
+    function egg(x,y) {
+      c.fillStyle="#fff7dd"; c.beginPath(); c.ellipse(x,y,12,16,0,0,7); c.fill();
+      c.fillStyle="#459a99"; c.fillRect(x-6,y,5,5); c.fillRect(x+2,y-7,4,4);
+    }
+    if(p.phase<2) {
+      if(p.age<5)egg(300,102);
+      else swim(p.guest?36:66,p.genes || [p.colour,6,6],p.sleep?-t/4:0,p.age>=360);
+    }
+    if(p.guest)swim(95,p.visitorGenes || [p.guestColour,6,6],3,p.guestStage>=2);
+    if(p.pending)egg(530,108);
+  }
+  function updatePet(action) {
+    if (!action && (document.hidden || !$("tank").offsetWidth)) return;
+    if (petBusy) {
+      if (action) $("petError").textContent="Aquarium is refreshing. Please try again.";
+      return;
+    }
+    petBusy=true;
+    apiJson("pet", action?{action:action}:null,action?(action==="visit"?$("petPeer").value:action==="hatch"?"retire":"1"):undefined).then(function(p){
+      fishState=p;
+      $("petPower").textContent=p.enabled?"Disable pet":"Enable pet";
+      $("petHost").hidden=!p.enabled;
+      $("petHost").textContent=p.host?"Close to visitors":"Allow visitors";
+      $("petBody").hidden=!p.enabled;
+      $("petStats").textContent=p.stage+" · "+p.age+" min · "+p.status+(p.sleep?" · Asleep":"")+(p.guest?" · Guest visiting":"")+" · Food "+p.food+"% · Happiness "+p.happy+"% · Waste "+p.dirt+" · Messages "+p.events;
+      $("nest").textContent="Generation "+p.generation+" · "+(p.pending?"Egg ready. Finish visits before hatching.":p.canBreed?"Ready to breed":"Requires two adult tropical fish.");
+      var keys=Object.keys(contacts).filter(function(k){return contacts[k].type===1;}), list=$("petPeer");
+      if(lastPeers!==keys.join()) {
+        var prev=list.value; lastPeers=keys.join(); list.innerHTML="";
+        keys.forEach(function(k){list.add(new Option(contacts[k].name||k.slice(0,12),k));});
+        if(keys.indexOf(prev)>=0)list.value=prev;
+      }
+      document.querySelectorAll("[data-care]").forEach(function(b){
+        var a=b.dataset.care;
+        b.disabled=(a==="visit" && (!list.value || p.phase || p.sleep || p.age<5)) ||
+          (a==="recall" && (!p.phase || p.phase===4)) || (a==="feed" && (p.sleep || p.phase>=2)) || (a==="colour" && !!p.phase);
+        if(a==="breed")b.disabled=!p.canBreed;
+        if(a==="hatch"){b.hidden=!p.pending;b.disabled=!p.canHatch;}
+        if(a==="return") {
+          b.hidden=!p.guest;
+          b.disabled=!!p.returning;
+          b.textContent=p.returning?"Returning…":"Return guest";
+        }
+        if(a==="recover")b.hidden=p.phase!==5;
+      });
+      if(action)$("petError").textContent="";
+      paintFish();
+    }).catch(function(e){$("petError").textContent=e.message;}).finally(function(){petBusy=false;});
+  }
+  $("petPower").onclick=function(){updatePet(fishState && fishState.enabled?"disable":"enable");};
+  $("petHost").onclick=function(){updatePet(fishState && fishState.host?"close":"host");};
+  document.querySelectorAll("[data-care]").forEach(function(b){b.onclick=function(){
+    if(b.dataset.care==="hatch" && !confirm("Retire this pet permanently and raise the next generation?"))return;
+    if(b.dataset.care!=="recover" || confirm("Recover locally? The remote copy may remain visible."))updatePet(b.dataset.care);
+  };});
+  $("tabSettings").addEventListener("click",function(){setTimeout(function(){updatePet();},50);});
+  setInterval(function(){updatePet();},5000);
+  setInterval(paintFish,100);
+
   function showTab(name) {
-    ["chats", "timeline", "contacts", "settings"].forEach(function (t) {
+    ["chats", "contacts", "settings"].forEach(function (t) {
       $(t).classList.toggle("hidden", t !== name);
       $("tab" + t.charAt(0).toUpperCase() + t.slice(1)).setAttribute("aria-pressed", t === name ? "true" : "false");
     });
     if (name === "settings") markSetting();
     if (name === "contacts") { renderContacts(); loadContacts(); }
-    if (name === "timeline") { loadDraft(TL); renderTimeline(); }
     if (name === "chats" && current) loadDraft(CH);
   }
   function resumeChat() {
@@ -2525,7 +2351,6 @@ nav button[aria-pressed=true]{background:var(--active)}
     }
   }
   $("tabChats").addEventListener("click", function () { showTab("chats"); resumeChat(); });
-  $("tabTimeline").addEventListener("click", function () { showTab("timeline"); });
   $("tabContacts").addEventListener("click", function () { showTab("contacts"); });
   $("tabSettings").addEventListener("click", function () { showTab("settings"); loadPresets(); loadState(); });
 
@@ -2713,7 +2538,7 @@ nav button[aria-pressed=true]{background:var(--active)}
       contacts:contactList.map(function(c){return {name:c.name,key:c.key,type:c.type};})};
     var a=el("a");
     a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
-    a.download="serenity-backup.json";document.body.appendChild(a);a.click();a.remove();
+    a.download="baphomet-backup.json";document.body.appendChild(a);a.click();a.remove();
     setTimeout(function(){URL.revokeObjectURL(a.href);},30000);
   };
   $("pickBackup").onclick=function(){$("backupFile").click();};

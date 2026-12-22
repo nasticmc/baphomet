@@ -31,17 +31,17 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("len(merged)", publish)
         self.assertIn("release-assets/*.bin", publish)
         self.assertIn("firmware-merged.bin", workflow)
-        self.assertIn('expected_ota = {f"serenity-{env}.bin" for env in expected}', publish)
-        self.assertIn('expected_merged = {f"serenity-{env}-merged.bin" for env in expected}', publish)
+        self.assertIn('expected_ota = {f"baphomet-{env}.bin" for env in expected}', publish)
+        self.assertIn('expected_merged = {f"baphomet-{env}-merged.bin" for env in expected}', publish)
         self.assertIn("builds firmware only when a release tag matching `v*` is pushed", Path("README.md").read_text())
 
-    def test_release_assets_and_title_carry_the_serenity_name(self):
+    def test_release_assets_and_title_carry_the_baphomet_name(self):
         workflow = Path(".github/workflows/build.yml").read_text()
 
-        self.assertIn('"out/serenity-${{ matrix.env }}.bin"', workflow)
-        self.assertIn('"out/serenity-${{ matrix.env }}-merged.bin"', workflow)
-        self.assertIn("name: serenity-${{ matrix.env }}", workflow)
-        self.assertIn("name: Serenity Firmware ${{ github.ref_name }}", workflow)
+        self.assertIn('"out/baphomet-${{ matrix.env }}.bin"', workflow)
+        self.assertIn('"out/baphomet-${{ matrix.env }}-merged.bin"', workflow)
+        self.assertIn("name: baphomet-${{ matrix.env }}", workflow)
+        self.assertIn("name: Baphomet Firmware ${{ github.ref_name }}", workflow)
         self.assertNotIn("Farscape", workflow)
 
     def test_release_tag_matches_both_firmware_versions(self):

@@ -1,16 +1,16 @@
-site_name: Serenity Firmware Docs
-site_url: https://eastmesh.github.io/serenity/
+site_name: Baphomet Firmware Docs
+site_url: https://nasticmc.github.io/baphomet/
 site_description: MeshCore companion firmware for ESP32 boards with a built-in chat page
 
-repo_name: eastmesh/serenity
-repo_url: https://github.com/eastmesh/serenity
+repo_name: nasticmc/baphomet
+repo_url: https://github.com/nasticmc/baphomet
 edit_uri: edit/main/docs/
 docs_dir: docs
 
 theme:
   name: material
-  logo: _assets/serenity.png
-  favicon: _assets/serenity.png
+  logo: _assets/baphomet.png
+  favicon: _assets/baphomet.png
   features:
     - content.action.edit
     - content.code.copy
@@ -37,5 +37,6 @@ extra_css:
 
 nav:
   - Home: index.md
-  - Serenity Web Companion: companion-web.md
+  - Baphomet Web Companion: companion-web.md
+  - Aquarium: aquarium.md
   - Build and Flash: local-builds.md

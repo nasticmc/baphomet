@@ -1,6 +1,9 @@
+#ifdef SERENITY_PET
+#include <helpers/ui/PetScreen.h>
+#endif
 // The on-device chat for the LilyGo T-Deck (TDECK_DEVICE_UI builds): see helpers/ui/tdeck/UITask.h.
 //
-// Four tabs (Timeline, Chats, Contacts, Device) and a conversation view, drawn at the screen's full 320x240
+// Three tabs (Chats, Contacts, Device) and a conversation view, drawn at the screen's full 320x240
 // and driven by the keyboard and trackball. Messages come from the web companion's history
 // (FarscapeWeb) and are sent with MyMesh::webSend, so the web page and the device show the same
 // conversations. Everything here runs on the main loop.
@@ -49,19 +52,6 @@ uint16_t mix(uint16_t a, uint16_t b, int a_pct) {
   return (uint16_t)((r << 11) | (g << 5) | bl);
 }
 
-// A conversation's colour on the timeline, from its name, as the web page picks it (hsl(h, 65%, 62%)).
-uint16_t trackColour(const char* name) {
-  uint32_t h = 0;
-  for (const char* p = name; *p != 0; p++) h = h * 31 + (uint8_t)*p;
-  const float hue = (float)(h % 360), sat = 0.65f, light = 0.62f;
-  const float c = (1 - fabsf(2 * light - 1)) * sat;
-  const float x = c * (1 - fabsf(fmodf(hue / 60.0f, 2) - 1));
-  const float m = light - c / 2;
-  float r = 0, g = 0, b = 0;
-  if (hue < 60) { r = c; g = x; } else if (hue < 120) { r = x; g = c; } else if (hue < 180) { g = c; b = x; }
-  else if (hue < 240) { g = x; b = c; } else if (hue < 300) { r = x; b = c; } else { r = c; b = x; }
-  return rgb((uint8_t)((r + m) * 255), (uint8_t)((g + m) * 255), (uint8_t)((b + m) * 255));
-}
 
 constexpr int W = TDeckDisplay::kWidth;
 constexpr int H = TDeckDisplay::kHeight;
@@ -78,25 +68,14 @@ constexpr int kMaxLines = 24;      // lines of one message
 constexpr int kMaxDirect = 48;     // direct conversations in the chat list
 constexpr int kDeviceActions = 5;
 constexpr int kDeviceRowH = 22;
-// Timeline
-constexpr int kRulerH = 14;
-constexpr int kMaxLevels = 4;       // messages that would overlap stack this many deep
-constexpr int kMaxClips = 400;
-constexpr int kTimelineBarH = 26;   // the message box under the timeline
-constexpr float kUnlockPx = 14;     // rolled back this far, the timeline stops following now
-constexpr float kLiveAt = 0.85f;    // where "now" sits while following the newest messages
-const uint32_t kSpans[] = {60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400};
-constexpr int kSpanCount = sizeof(kSpans) / sizeof(kSpans[0]);
-constexpr uint32_t kMinSpan = 60, kMaxSpan = 86400, kDefaultSpan = 3600;
 
 // Touch: what a tap at a place on the screen does, recorded while drawing.
 enum HitKind : uint8_t {
-  kHitTab, kHitRow, kHitTlRow, kHitClip, kHitButton, kHitMenu, kHitDismiss, kHitBlock, kHitToast, kHitSetting, kHitPreset,
+  kHitTab, kHitRow, kHitButton, kHitBlock, kHitToast, kHitSetting, kHitPreset,
   kHitQuick, kHitQuickClose
 };
 enum Button : int16_t {
-  kBtnZoomIn, kBtnZoomOut, kBtnLatest, kBtnMenu, kBtnSend, kBtnBack, kBtnOk, kBtnCancel, kBtnReply, kBtnOpen, kBtnClose,
-  kBtnPrev, kBtnNext, kBtnWrite, kBtnWriteClose, kBtnQuick
+  kBtnLatest, kBtnSend, kBtnBack, kBtnOk, kBtnCancel, kBtnQuick
 };
 struct Hit {
   int16_t x, y, w, h;
@@ -104,7 +83,6 @@ struct Hit {
   int16_t arg;
 };
 constexpr int kMaxHits = 160;
-constexpr int kHitsKept = 40;       // left free by the timeline's messages, for what's drawn over them
 constexpr int kDragStart = 8;       // pixels a finger moves before a touch is a drag rather than a tap
 // Touch calibration: screen x = c[0]*u + c[1]*v + c[2], y = c[3]*u + c[4]*v + c[5] for the controller's (u, v).
 const char* const kCalibFile = "/tdeck_touch";
@@ -127,25 +105,18 @@ struct Type {
   int ascent;  // the baseline, below the line's top
 };
 
-// Text sizes (Device, Text size): the conversation's text and lists, the timeline's rows and the
-// messages in conversations grow; the tabs, buttons and Device screen keep their size.
+// Text sizes for conversation lists and messages.
 struct TextSize {
   const char* name;
   Type meta;   // names, times and other small text among the messages
   Type body;   // message text
   Type title;  // names in the lists
   int row_h;   // a row of the Chats and Contacts lists
-  int name_w;  // the timeline's name column
-  int clip_h;  // a message on the timeline
-  int clip_max_w;
 };
 const TextSize kTextSizes[] = {
-    {"Normal", {&aafont::kSerif11, 12, 9}, {&aafont::kSerif15, 17, 13}, {&aafont::kSerifBold15, 17, 13}, 38, 66, 14,
-     120},
-    {"Large", {&aafont::kSerif15, 16, 13}, {&aafont::kSerif20, 22, 17}, {&aafont::kSerifBold20, 22, 17}, 50, 86, 18,
-     160},
-    {"Extra large", {&aafont::kSerif20, 22, 17}, {&aafont::kSerif29, 31, 24}, {&aafont::kSerifBold29, 31, 24}, 66,
-     104, 24, 200},
+    {"Normal", {&aafont::kSerif11, 12, 9}, {&aafont::kSerif15, 17, 13}, {&aafont::kSerifBold15, 17, 13}, 38},
+    {"Large", {&aafont::kSerif15, 16, 13}, {&aafont::kSerif20, 22, 17}, {&aafont::kSerifBold20, 22, 17}, 50},
+    {"Extra large", {&aafont::kSerif20, 22, 17}, {&aafont::kSerif29, 31, 24}, {&aafont::kSerifBold29, 31, 24}, 66},
 };
 constexpr int kTextSizeCount = sizeof(kTextSizes) / sizeof(kTextSizes[0]);
 
@@ -164,7 +135,11 @@ const uint8_t kKeyLight[] = {0, 40, 120, 255};
 constexpr int kKeyLightCount = 4;
 enum SettingRow : uint8_t {
   kSetRadio, kSetText, kSetBright, kSetKeys, kSetTimeout, kSetWake, kSetPopups, kSetClock, kSetZone, kSetTime,
-  kSetBall, kSetTouch, kSetCalib, kSetReset, kSettingRows
+  kSetBall, kSetTouch, kSetCalib, kSetReset,
+#ifdef SERENITY_PET
+  kPetOn, kPetFeed, kPetClean, kPetColour, kPetHosting, kPetPeer, kPetTravel, kPetReturn, kPetBreed, kPetHatch,
+#endif
+  kSettingRows
 };
 constexpr int kSettingRowH = 22;
 constexpr int kSettingVisible = (H - kHeaderH - 2 - kFooterH) / kSettingRowH;
@@ -200,9 +175,9 @@ constexpr int kBigTypeCount = sizeof(kBigTypes) / sizeof(kBigTypes[0]);
 
 enum ConvKind : uint8_t { kChannel = 0, kDm = 1, kRoom = 2 };
 enum Screen : uint8_t {
-  kTimeline = 0, kChats = 1, kContacts = 2, kDevice = 3, kConvo = 4, kPrompt = 5, kCalib = 6, kSettings = 7, kPresets = 8
+  kChats = 0, kContacts = 1, kDevice = 2, kConvo = 4, kPrompt = 5, kCalib = 6, kSettings = 7, kPresets = 8
 };
-constexpr int kTabs = 4;
+constexpr int kTabs = 3;
 enum PromptFor : uint8_t { kWifiName, kWifiPassword, kCommand, kTimeZone, kDateTime };
 
 struct Conv {
@@ -224,15 +199,6 @@ struct ContactRow {
   bool routed;
   bool fav;
   uint32_t heard;
-};
-
-// One message placed on the timeline.
-struct Clip {
-  int16_t msg;   // history index
-  int16_t row;
-  int16_t x;
-  int16_t w;
-  uint8_t level;
 };
 
 int charWidth(void* ctx, char c) {
@@ -405,8 +371,8 @@ struct UITask::State {
   mesh::MainBoard* board = nullptr;
   TDeckInput input;
 
-  Screen screen = kTimeline;
-  Screen tab = kTimeline;
+  Screen screen = kChats;
+  Screen tab = kChats;
   bool dirty = true;
   unsigned long last_render = 0;
   unsigned long last_input = 0;
@@ -432,8 +398,8 @@ struct UITask::State {
   int contact_count = 0;
   int16_t* visible = nullptr;
   int visible_count = 0;
-  int sel[kTabs] = {0, 0, 0, 0};
-  int top[kTabs] = {0, 0, 0, 0};
+  int sel[kTabs] = {};
+  int top[kTabs] = {};
   Conv sel_conv = {};  // the selected chat, kept selected when the list reorders
   bool has_sel_conv = false;
   char filter[24] = {0};
@@ -447,10 +413,6 @@ struct UITask::State {
   char draft[MAX_TEXT_LEN + 1] = {0};
   int draft_len = 0;
 
-  // The timeline: which conversations it shows (indexes into convs, in `visible`), the time shown,
-  // the conversation selected for writing, and its message box.
-  uint32_t tl_secs = kDefaultSpan;  // how much time the timeline shows
-  bool tl_follow = true;    // scroll the rows to the selected one on the next draw
   Options opt;
   int settings_sel = 0, settings_top = 0;
   bool reset_armed = false;  // Reset settings asks for a second click
@@ -470,26 +432,8 @@ struct UITask::State {
   // Sizes that follow the text size (see kTextSizes and applyTextSize).
   int text_size = 0;
   Type meta = kTextSizes[0].meta, body = kTextSizes[0].body, title = kTextSizes[0].title;
-  int row_h = 38, list_rows = 4, name_w = 66, lane_w = W - 66, clip_h = 12, clip_max_w = 120;
+  int row_h = 38, list_rows = 4;
   int bubble_w = 250, scroll_step = 34;
-
-  bool tl_detail = false;   // a message shown in the big bubble
-  bool bb_write = false;    // writing in the big bubble (to tl_target, in tl_draft)
-  int bb_swipe = 0;         // how far a finger has dragged the big bubble sideways
-  uint32_t tl_detail_seq = 0;
-  uint32_t tl_start = 0;
-  bool tl_live = true;
-  float tl_pan_frac = 0;    // seconds of trackball panning not yet applied to tl_start
-  float tl_unlock_px = 0;   // while live, how far the ball has rolled back: a nudge doesn't leave now
-  int tl_first = 0;         // first row on screen
-  Conv tl_target = {};
-  bool has_tl_target = false;
-  char tl_draft[MAX_TEXT_LEN + 1] = {0};
-  int tl_draft_len = 0;
-  bool tl_menu = false;
-  int tl_menu_sel = 0;
-  Clip* clips = nullptr;
-  int16_t tl_row_h[MAX_GROUP_CHANNELS + kMaxDirect] = {};
 
   // Touch
   TDeckTouch touch;
@@ -500,13 +444,9 @@ struct UITask::State {
   int touch_x0 = 0, touch_y0 = 0;
   TDeckTouch::Point touch_raw0 = {0, 0};
   enum DragKind : uint8_t {
-    kDragNone, kDragPan, kDragRows, kDragList, kDragConvo, kDragSwipe, kDragPresets, kDragSettings
+    kDragNone, kDragList, kDragConvo, kDragPresets, kDragSettings
   } drag = kDragNone;
-  uint32_t drag_t0 = 0;
   int drag_v0 = 0;
-  float pinch_d0 = 1;
-  uint32_t pinch_span0 = kDefaultSpan;
-  uint32_t pinch_mid = 0;
   int calib_step = 0;
   TDeckTouch::Point calib_raw[3] = {};
 
@@ -697,11 +637,20 @@ struct UITask::State {
   // The screen and the keyboard's light go off; any key, click or touch brings them back.
   void showClock() {
     if (clock_visible && (long)(millis() - next_clock_check) < 0) return;
+    #ifdef SERENITY_PET
+    next_clock_check = millis() + (pet.s.enabled ? 250 : 1000);
+
+#else
     next_clock_check = millis() + 1000;
+#endif
     const uint32_t t = now();
     const int tz = mesh->farscape.tzMinutes();
     const uint32_t minute = t / 60 + tz;
-    if (clock_visible && minute == clock_minute) return;
+    if (clock_visible && minute == clock_minute
+#ifdef SERENITY_PET
+        && !pet.s.enabled
+#endif
+       ) return;
     clock_visible = true;
     clock_minute = minute;
     input.setKeyboardLight(0);
@@ -709,6 +658,13 @@ struct UITask::State {
     formatTime(t, t, tz, true, text, sizeof(text));
     display->startFrame(kBg);
     display->setColor(kText);
+#ifdef SERENITY_PET
+    if (pet.s.enabled) {
+      drawPet(*display,text,-1);
+      display->endFrame();
+      return;
+    }
+#endif
     if (!mesh->getNodePrefs()->ui_dashboard) {
       screen::fullClock(*display, text, 0, 0);
     } else {
@@ -756,8 +712,6 @@ struct UITask::State {
     rememberSelectedConv();
     tab = screen = (Screen)t;
     filter[0] = 0;
-    tl_menu = false;
-    tl_detail = false;
     if (screen == kContacts) buildContacts();
     filterList();  // `visible` belongs to the new tab before anything acts on it
   }
@@ -885,229 +839,6 @@ struct UITask::State {
     screen = prompt_from;
   }
 
-  // ---------- timeline
-
-  static constexpr int kMenuItems = 9;
-
-  // Which conversations the timeline shows, in `visible`: channels in slot order, then direct
-  // conversations and rooms, newest first (as on the web page). Keeps the selected one selected.
-  void buildTimelineRows() {
-    buildChats();
-    visible_count = 0;
-    for (int ch = 0; ch < MAX_GROUP_CHANNELS; ch++) {
-      for (int i = 0; i < conv_count; i++) {
-        if (convs[i].kind == kChannel && convs[i].channel == ch) visible[visible_count++] = i;
-      }
-    }
-    for (int i = 0; i < conv_count; i++) {
-      if (convs[i].kind != kChannel) visible[visible_count++] = i;
-    }
-    int& s = sel[kTimeline];
-    if (has_tl_target) {
-      for (int r = 0; r < visible_count; r++) {
-        if (sameConv(convs[visible[r]], tl_target)) {
-          s = r;
-          break;
-        }
-      }
-    }
-    if (s >= visible_count) s = visible_count - 1;
-    if (s < 0) s = 0;
-    if (visible_count > 0) {
-      tl_target = convs[visible[s]];
-      has_tl_target = true;
-    }
-  }
-
-  // Back to now, following the clock (Now, the ruler's "now", Newest).
-  void goLive() {
-    tl_live = true;
-    tl_pan_frac = 0;
-    tl_unlock_px = 0;
-    input.stopBall();  // a glide still going would take it straight back off
-  }
-
-  uint32_t timelineStart(uint32_t now_s) const {
-    return tl_live ? now_s - (uint32_t)(tl_secs * kLiveAt) : tl_start;
-  }
-
-  void pan(int dir) {
-    const uint32_t t = now();
-    const uint32_t span = tl_secs;
-    tl_start = timelineStart(t) + (dir < 0 ? -(int32_t)(span / 4) : (int32_t)(span / 4));
-    // Back at the newest messages: follow them again.
-    tl_live = dir > 0 && tl_start + (uint32_t)(span * kLiveAt) >= t;
-  }
-
-  // Smooth panning from the trackball: rolled right (positive) moves forward in time.
-  void panBy(float px) {
-    const uint32_t t = now();
-    if (tl_live) {
-      // Locked to now: forward does nothing, and only a deliberate roll back leaves it.
-      tl_pan_frac = 0;
-      if (px >= 0) {
-        tl_unlock_px = 0;
-        return;
-      }
-      tl_unlock_px += px;
-      if (tl_unlock_px > -kUnlockPx) return;
-      px = tl_unlock_px;
-      tl_unlock_px = 0;
-    }
-    const float secs = px * (float)tl_secs / lane_w + tl_pan_frac;
-    const int32_t whole = (int32_t)secs;
-    tl_pan_frac = secs - (float)whole;
-    if (whole == 0) return;
-    tl_start = timelineStart(t) + whole;
-    tl_live = false;
-    if (tl_start + (uint32_t)(tl_secs * kLiveAt) >= t) {
-      tl_live = true;  // back at the newest messages: follow them again
-      tl_pan_frac = 0;
-    }
-    dirty = true;
-  }
-
-  void setSpan(uint32_t secs, uint32_t mid) {
-    secs = secs < kMinSpan ? kMinSpan : secs > kMaxSpan ? kMaxSpan : secs;
-    if (!tl_live) tl_start = mid - secs / 2;  // keep the middle where it is
-    tl_secs = secs;
-  }
-
-  // One step through kSpans.
-  void zoom(int dir) {
-    uint32_t next = tl_secs;
-    if (dir < 0) {
-      for (int i = kSpanCount - 1; i >= 0; i--) {
-        if (kSpans[i] < tl_secs) {
-          next = kSpans[i];
-          break;
-        }
-      }
-    } else {
-      for (int i = 0; i < kSpanCount; i++) {
-        if (kSpans[i] > tl_secs) {
-          next = kSpans[i];
-          break;
-        }
-      }
-    }
-    setSpan(next, tl_start + tl_secs / 2);
-  }
-
-  void selectRow(int r, bool follow = true) {
-    tl_follow = follow;
-    if (visible_count == 0) return;
-    if (r < 0) r = 0;
-    if (r >= visible_count) r = visible_count - 1;
-    sel[kTimeline] = r;
-    tl_target = convs[visible[r]];
-    has_tl_target = true;
-  }
-
-  void runMenu(int item) {
-    tl_menu = false;
-    switch (item) {
-      case 0:
-        if (has_tl_target) openConv(tl_target);
-        break;
-      case 1: openBubble(); break;
-      case 2:
-        if (has_tl_target) bb_write = true;
-        break;
-      case 3: zoom(-1); break;
-      case 4: zoom(1); break;
-      case 5: goLive(); break;
-      default: goTab(item - 5); break;  // Chats, Contacts, Device
-    }
-  }
-
-  // Writing in the big bubble: to tl_target, in tl_draft, as in the bar under the timeline.
-  void handleWriteBubble(int ev) {
-    if (ev == TDeckInput::kClick || ev == TDeckInput::kEnter) {
-      if (tl_draft_len > 0 && has_tl_target && sendTo(tl_target, tl_draft, tl_draft_len)) {
-        bb_write = false;
-        tl_live = true;
-      }
-    } else if (ev == TDeckInput::kBackspace) {
-      if (tl_draft_len > 0) tl_draft[--tl_draft_len] = 0;
-      else bb_write = false;
-    } else if (ev == TDeckInput::kLeft) {
-      bb_write = false;  // the draft is kept
-    } else if (ev >= 0x20 && ev < 0x7F) {
-      if (tl_draft_len < draftLimit(tl_target)) {
-        tl_draft[tl_draft_len++] = (char)ev;
-        tl_draft[tl_draft_len] = 0;
-      } else {
-        showToast("That's as long as one message can be", kWarn, 1500);
-      }
-    }
-  }
-
-  // A message in the big bubble: roll or swipe through the conversation, click or type to reply.
-  void handleBigBubble(int ev) {
-    if (ev == TDeckInput::kUp || ev == TDeckInput::kLeft) {
-      stepBubble(-1);
-    } else if (ev == TDeckInput::kDown || ev == TDeckInput::kRight) {
-      stepBubble(1);
-    } else if (ev == TDeckInput::kClick || ev == TDeckInput::kEnter) {
-      replyToDetail(false);
-    } else if (ev == TDeckInput::kBackspace) {
-      tl_detail = false;
-    } else if (ev >= 0x20 && ev < 0x7F) {
-      replyToDetail(false);  // typing answers the message
-      if (bb_write) handleWriteBubble(ev);
-    }
-  }
-
-  void handleTimeline(int ev) {
-    if (bb_write) {
-      handleWriteBubble(ev);
-      return;
-    }
-    if (tl_detail) {
-      handleBigBubble(ev);
-      return;
-    }
-    if (tl_menu) {
-      if (ev == TDeckInput::kUp) tl_menu_sel = (tl_menu_sel + kMenuItems - 1) % kMenuItems;
-      else if (ev == TDeckInput::kDown) tl_menu_sel = (tl_menu_sel + 1) % kMenuItems;
-      else if (ev == TDeckInput::kClick || ev == TDeckInput::kEnter || ev == TDeckInput::kRight) runMenu(tl_menu_sel);
-      else if (ev == TDeckInput::kLeft || ev == TDeckInput::kBackspace) tl_menu = false;
-      else if (ev == '+' || ev == '=') runMenu(3);
-      else if (ev == '-' || ev == '_') runMenu(4);
-      return;
-    }
-    if (ev == TDeckInput::kUp) {
-      selectRow(sel[kTimeline] - 1);
-    } else if (ev == TDeckInput::kDown) {
-      selectRow(sel[kTimeline] + 1);
-    } else if (ev == TDeckInput::kLeft) {
-      pan(-1);
-    } else if (ev == TDeckInput::kRight) {
-      pan(1);
-    } else if (ev == TDeckInput::kClick || ev == TDeckInput::kEnter) {
-      if (tl_draft_len > 0 && has_tl_target) {
-        if (sendTo(tl_target, tl_draft, tl_draft_len)) tl_live = true;
-      } else {
-        tl_menu = true;
-        tl_menu_sel = 0;
-      }
-    } else if (ev == TDeckInput::kBackspace) {
-      if (tl_draft_len > 0) tl_draft[--tl_draft_len] = 0;
-    } else if (tl_draft_len == 0 && (ev == '+' || ev == '=')) {
-      zoom(-1);
-    } else if (tl_draft_len == 0 && (ev == '-' || ev == '_')) {
-      zoom(1);
-    } else if (ev >= 0x20 && ev < 0x7F && has_tl_target) {
-      if (tl_draft_len < draftLimit(tl_target)) {
-        tl_draft[tl_draft_len++] = (char)ev;
-        tl_draft[tl_draft_len] = 0;
-      } else {
-        showToast("That's as long as one message can be", kWarn, 1500);
-      }
-    }
-  }
-
   // ---------- touch
 
   void addHit(int x, int y, int w, int h, uint8_t kind, int arg) {
@@ -1177,15 +908,10 @@ struct UITask::State {
     title = t.title;
     row_h = t.row_h;
     list_rows = (H - kHeaderH - kFooterH) / row_h;
-    name_w = t.name_w;
-    lane_w = W - name_w;
-    clip_h = t.clip_h;
-    clip_max_w = t.clip_max_w;
     bubble_w = text_size == 0 ? 250 : W - 20;
     scroll_step = 2 * body.line;
     top[kChats] = top[kContacts] = 0;
     scroll = 0;
-    tl_follow = true;
     dirty = true;
   }
 
@@ -1241,6 +967,11 @@ struct UITask::State {
   unsigned long screenTimeoutMs() const { return kTimeouts[opt.timeout]; }
 
   // What a setting shows on the right.
+#ifdef SERENITY_PET
+  uint32_t hatchArmed = 0;
+  int petPeer = -1;
+  uint8_t petKey[32] = {};
+#endif
   mutable char value_buf[32];
   const char* settingValue(int row) const {
     switch (row) {
@@ -1273,6 +1004,32 @@ struct UITask::State {
       case kSetPopups: return opt.popups ? "On" : "Off";
       case kSetBall: return kBallNames[opt.ball];
       case kSetTouch: return opt.touch ? (touch.found() ? "On" : "On (not found)") : "Off";
+#ifdef SERENITY_PET
+      case kPetOn: return pet.s.enabled ? pet.life() : "Off";
+      case kPetFeed:
+        snprintf(value_buf,sizeof value_buf,"%u%%",pet.s.food);
+        return pet.sleeping ? "Sleeping" : value_buf;
+      case kPetClean: return pet.s.dirt ? "Needs cleaning" : "Clean";
+      case kPetColour: {
+        static const char* const names[]={"Coral","Tangerine","Gold","Mint","Lagoon","Orchid"};
+        return names[pet.s.colour];
+      }
+      case kPetHosting: return pet.s.hosting ? "Open" : "Closed";
+      case kPetPeer: {
+        auto c = petPeer<0 ? nullptr : mesh->lookupContactByPubKey(petKey,32);
+        if (!c) return "Select contact";
+        snprintf(value_buf,sizeof value_buf,"%.18s",c->name);
+        return value_buf;
+      }
+      case kPetTravel: return pet.result;
+      case kPetBreed: return pet.s.pending ? "Egg ready" : pet.canBreed() ? "Ready" : "Two adults needed";
+      case kPetHatch:
+        if (!pet.canHatch()) return pet.s.pending ? "Finish visit" : "No egg";
+        return hatchArmed && millis() - hatchArmed < 8000 ? "Confirm retirement" : "Raise next egg";
+      case kPetReturn:
+        if (pet.visitor != pet.Present) return "No guest";
+        return pet.returning ? (!pet.returnPending(millis()) ? "Retry return" : "Returning") : pet.guest;
+#endif
       case kSetReset: return reset_armed ? "Click again to reset" : "";
       default: return "";
     }
@@ -1300,6 +1057,58 @@ struct UITask::State {
   // Changes a setting to its next (dir > 0) or previous value, or runs it. `sideways`: from rolling or the
   // arrow keys rather than a click or tap.
   void changeSetting(int row, int dir, bool sideways = false) {
+#ifdef SERENITY_PET
+    if (row>=kPetOn && row<=kPetHatch) {
+      reset_armed=false;
+      if (row==kPetOn) {
+        if (pet.phase!=pet.Home || pet.visitor==pet.Present || pet.visitor==pet.Reserved) {
+          showToast("Finish the visit first",kWarn); return;
+        }
+        pet.s.enabled=!pet.s.enabled;
+        if (!pet.s.enabled) pet.s.hosting=0;
+      } else if (!pet.s.enabled) {showToast("Enable Aquarium first",kWarn);return;}
+      else if (row==kPetFeed) pet.feed();
+      else if (row==kPetClean) pet.s.dirt=0;
+      else if (row==kPetColour && pet.phase==pet.Home) pet.changeColour(dir);
+      else if (row==kPetHosting) pet.s.hosting=!pet.s.hosting;
+      else if (row==kPetPeer) {
+        int count=mesh->getNumContacts();
+        ContactInfo c;
+        for(int j=0;j<count;j++){
+          petPeer=(petPeer+count+dir)%count;
+          if(mesh->getSavedContact(petPeer,c) && c.type == ADV_TYPE_CHAT){
+            memcpy(petKey,c.id.pub_key,32);
+            return;
+          }
+        }
+        petPeer=-1;
+        showToast("Add a contact first",kWarn);
+      } else if (row==kPetBreed && !sideways) {
+        if (!pet.breed(esp_random())) showToast("Need two adult fish and an empty nest", kWarn);
+      } else if (row==kPetHatch && !sideways && pet.canHatch()) {
+        if (hatchArmed && millis() - hatchArmed < 8000) {
+          pet.hatch(esp_random() | 1, millis());
+          hatchArmed = 0;
+        } else {
+          hatchArmed = millis();
+          showToast("Tap again to retire current fish", kWarn);
+        }
+      } else if (row==kPetReturn && !sideways) {
+        if (!pet.returnGuest(millis())) showToast("No guest to return", kWarn);
+      } else if (row==kPetTravel && !sideways) {
+        if (pet.phase==pet.Recall) return;
+        if (pet.phase!=pet.Home) pet.recall(millis());
+        else if (pet.sleeping || pet.s.age<5) showToast("Wait for hatch or wake",kWarn);
+        else if (petPeer<0 || !mesh->lookupContactByPubKey(petKey,32)) showToast("Choose a destination",kWarn);
+        else {
+          pet.setName(mesh->getNodePrefs()->node_name);
+          pet.start(petKey,esp_random()|1,millis());
+        }
+      }
+      pet.dirty=true;
+      return;
+    }
+#endif
     const bool was_armed = reset_armed;
     reset_armed = false;
     auto step = [dir](uint8_t& v, int count) { v = (uint8_t)((v + count + (dir > 0 ? 1 : -1)) % count); };
@@ -1460,6 +1269,9 @@ struct UITask::State {
 
   // Rows with values: rolling sideways (or < and >) changes them. Elsewhere < goes back.
   static bool hasValue(int row) {
+#ifdef SERENITY_PET
+    if (row >= kPetOn && row <= kPetHatch) return row == kPetPeer || row == kPetColour;
+#endif
     return row != kSetRadio && row != kSetTime && row != kSetCalib && row != kSetReset;
   }
 
@@ -1496,7 +1308,11 @@ struct UITask::State {
     static const char* const kLabels[kSettingRows] = {
         "Radio preset",   "Text size",     "Brightness",   "Keyboard light",  "Screen turns off after",
         "Wake for new messages", "New message pop-ups", "Clock", "Time zone", "Date and time",
-        "Trackball speed", "Touch screen", "Calibrate the touch screen", "Reset settings"};
+        "Trackball speed", "Touch screen", "Calibrate the touch screen", "Reset settings",
+#ifdef SERENITY_PET
+        "Aquarium", "Feed", "Clean", "Fish colour", "Allow visitors", "Destination", "Visit / recall", "Return guest", "Breed", "Retire and hatch",
+#endif
+    };
     const int max_top = kSettingRows - kSettingVisible;
     if (settings_top > max_top) settings_top = max_top;
     if (settings_top < 0) settings_top = 0;
@@ -1553,115 +1369,14 @@ struct UITask::State {
               saveCalibration() ? kGood : kWarn);
   }
 
-  // Finds a message in the history by its id.
-  const FarscapeMsg* findMessage(uint32_t seq) const {
-    FarscapeWeb& web = mesh->farscape;
-    for (int i = web.historyCount() - 1; i >= 0; i--) {
-      const FarscapeMsg* m = web.historyAt(i);
-      if (m->seq == seq) return m->kind == FarscapeMsg::DELETED ? nullptr : m;
-      if (m->seq < seq) break;
-    }
-    return nullptr;
-  }
-
-  // The timeline row of a message's conversation, or -1.
-  int rowOf(const FarscapeMsg* m) const {
-    for (int r = 0; r < visible_count; r++) {
-      if (inConv(convs[visible[r]], m)) return r;
-    }
-    return -1;
-  }
-
-  // Answers the big bubble's message: writes to its conversation in the big bubble, in a channel or
-  // room starting with @[name]; or opens the conversation.
-  void replyToDetail(bool open_chat) {
-    const FarscapeMsg* m = findMessage(tl_detail_seq);
-    if (m == nullptr) {
-      tl_detail = false;
-      return;
-    }
-    const int r = rowOf(m);
-    if (r < 0) {
-      tl_detail = false;
-      return;
-    }
-    if (r != sel[kTimeline]) {
-      tl_draft_len = 0;  // a draft for another conversation doesn't carry over
-      tl_draft[0] = 0;
-    }
-    selectRow(r);
-    if (open_chat) {
-      tl_detail = false;
-      openConv(tl_target);
-      return;
-    }
-    bb_write = true;
-    if (!m->out && tl_target.kind != kDm && m->name[0] != 0 && tl_draft_len == 0) {
-      char mention[48];
-      snprintf(mention, sizeof(mention), "@[%s] ", m->name);
-      const int n = (int)strlen(mention);
-      if (n < draftLimit(tl_target)) {
-        memcpy(tl_draft, mention, n + 1);
-        tl_draft_len = n;
-      }
-    }
-  }
-
-  // The big bubble's next (dir > 0) or previous message in the same conversation. Returns false at the end.
-  bool stepBubble(int dir) {
-    const FarscapeMsg* cur = findMessage(tl_detail_seq);
-    if (cur == nullptr) return false;
-    const int r = rowOf(cur);
-    if (r < 0) return false;
-    const Conv& c = convs[visible[r]];
-    FarscapeWeb& web = mesh->farscape;
-    int i = web.historyCount() - 1;
-    while (i >= 0 && web.historyAt(i) != cur) i--;
-    for (i += dir; i >= 0 && i < web.historyCount(); i += dir) {
-      const FarscapeMsg* m = web.historyAt(i);
-      if (m->kind != FarscapeMsg::DELETED && inConv(c, m)) {
-        tl_detail_seq = m->seq;
-        return true;
-      }
-    }
-    showToast(dir > 0 ? "That's the newest message" : "That's the oldest message here", kMuted, 1200);
-    return false;
-  }
-
-  // Opens the big bubble on the selected row's newest message.
-  void openBubble() {
-    if (!has_tl_target) return;
-    FarscapeWeb& web = mesh->farscape;
-    for (int i = web.historyCount() - 1; i >= 0; i--) {
-      const FarscapeMsg* m = web.historyAt(i);
-      if (m->kind != FarscapeMsg::DELETED && inConv(tl_target, m)) {
-        tl_detail_seq = m->seq;
-        tl_detail = true;
-        return;
-      }
-    }
-    showToast("No messages here yet", kMuted, 1200);
-  }
-
   void pressButton(int id) {
     switch (id) {
-      case kBtnZoomIn: zoom(-1); break;
-      case kBtnZoomOut: zoom(1); break;
       case kBtnLatest:
         if (screen == kConvo) scroll = 0;
-        else goLive();
         break;
       case kBtnQuick: openQuick(); break;
-      case kBtnMenu:
-        tl_menu = true;
-        tl_menu_sel = 0;
-        break;
       case kBtnSend:
         if (screen == kConvo) send();
-        else if (screen == kTimeline && has_tl_target && sendTo(tl_target, tl_draft, tl_draft_len)) {
-          tl_live = true;
-          bb_write = false;
-        }
         break;
       case kBtnBack:
         if (screen == kSettings) screen = kDevice;
@@ -1670,13 +1385,6 @@ struct UITask::State {
         break;
       case kBtnOk: finishPrompt(); break;
       case kBtnCancel: screen = prompt_from; break;
-      case kBtnReply: replyToDetail(false); break;
-      case kBtnOpen: replyToDetail(true); break;
-      case kBtnClose: tl_detail = false; break;
-      case kBtnPrev: stepBubble(-1); break;
-      case kBtnNext: stepBubble(1); break;
-      case kBtnWrite: bb_write = true; break;
-      case kBtnWriteClose: bb_write = false; break;
     }
   }
 
@@ -1695,27 +1403,6 @@ struct UITask::State {
         if (screen != kDevice) rememberSelectedConv();
         handleTab(TDeckInput::kClick);
         break;
-      case kHitTlRow:
-        // Tapping the name of the row already chosen opens it; otherwise a tap chooses the row.
-        if (h->arg == sel[kTimeline] && x < name_w && has_tl_target) openConv(tl_target);
-        else selectRow(h->arg, false);
-        break;
-      case kHitClip: {
-        const Clip& cl = clips[h->arg];
-        const FarscapeMsg* m = mesh->farscape.historyAt(cl.msg);
-        if (m == nullptr) break;
-        tl_detail_seq = m->seq;
-        tl_detail = true;
-        selectRow(cl.row, false);
-        break;
-      }
-      case kHitMenu: runMenu(h->arg); break;
-      case kHitDismiss:
-        // Off a big bubble written in: back to the message it answers (or the timeline), the draft kept.
-        if (bb_write) bb_write = false;
-        else tl_detail = false;
-        tl_menu = false;
-        break;
       case kHitButton: pressButton(h->arg); break;
       case kHitPreset: choosePreset(h->arg); break;
       case kHitQuickClose: quick = false; break;
@@ -1732,19 +1419,7 @@ struct UITask::State {
   void dragBegin(int x, int y, bool horizontal) {
     (void)x;
     drag = kDragNone;
-    if (screen == kTimeline && tl_detail && !bb_write && horizontal) {
-      drag = kDragSwipe;
-      bb_swipe = 0;
-    } else if (screen == kTimeline && !tl_menu && !tl_detail && !bb_write && y >= kHeaderH &&
-               y < H - kTimelineBarH) {
-      if (horizontal) {
-        drag = kDragPan;
-        drag_t0 = timelineStart(now());
-      } else if (y >= kHeaderH + kRulerH) {
-        drag = kDragRows;
-        drag_v0 = tl_first;
-      }
-    } else if ((screen == kChats || screen == kContacts) && !horizontal && y >= kHeaderH && y < H - kFooterH) {
+    if ((screen == kChats || screen == kContacts) && !horizontal && y >= kHeaderH && y < H - kFooterH) {
       drag = kDragList;
       drag_v0 = top[tab];
     } else if (screen == kPresets && !horizontal && y >= kHeaderH) {
@@ -1761,19 +1436,6 @@ struct UITask::State {
 
   void dragMove(int dx, int dy) {
     switch (drag) {
-      case kDragPan:
-        tl_live = false;
-        tl_start = drag_t0 - (int32_t)((int64_t)dx * tl_secs / lane_w);
-        break;
-      case kDragRows: {
-        // Rows follow the finger, a whole row at a time.
-        int first = drag_v0, off = -dy;
-        while (off > 0 && first < visible_count - 1 && off >= tl_row_h[first] / 2) off -= tl_row_h[first++];
-        while (off < 0 && first > 0 && -off >= tl_row_h[first - 1] / 2) off += tl_row_h[--first];
-        tl_first = first;
-        tl_follow = false;
-        break;
-      }
       case kDragList: {
         int t = drag_v0 - dy / (row_h / 2) / 2;
         const int max_top = visible_count > list_rows ? visible_count - list_rows : 0;
@@ -1785,7 +1447,6 @@ struct UITask::State {
         break;
       }
       case kDragConvo: scroll = drag_v0 + dy > 0 ? drag_v0 + dy : 0; break;
-      case kDragSwipe: bb_swipe = dx; break;
       case kDragPresets: {
         int t = drag_v0 - dy / kPresetRowH;
         const int max_top = radiopresets::kPresetCount - kPresetRows;
@@ -1807,13 +1468,6 @@ struct UITask::State {
   }
 
   void dragEnd() {
-    if (drag == kDragPan) tl_live = tl_start + (uint32_t)(tl_secs * kLiveAt) >= now();
-    if (drag == kDragSwipe) {
-      // Swiped far enough: the next message (to the left) or the previous one; otherwise it springs back.
-      if (bb_swipe <= -60) stepBubble(1);
-      else if (bb_swipe >= 60) stepBubble(-1);
-      bb_swipe = 0;
-    }
     drag = kDragNone;
   }
 
@@ -1844,24 +1498,8 @@ struct UITask::State {
     if (touch_swallow) return;
     int x, y;
     mapPoint(raw[0], x, y);
-    if (n >= 2 && screen == kTimeline && !tl_menu && !tl_detail && !bb_write) {
-      // Two fingers on the timeline: pinch to show more or less time, around the middle.
-      int x2, y2;
-      mapPoint(raw[1], x2, y2);
-      const float d = sqrtf((float)(x - x2) * (x - x2) + (float)(y - y2) * (y - y2)) + 1;
-      if (!touch_pinch) {
-        if (touch_drag) dragEnd();
-        touch_pinch = true;
-        pinch_d0 = d;
-        pinch_span0 = tl_secs;
-        pinch_mid = timelineStart(now()) + tl_secs / 2;
-      } else {
-        setSpan((uint32_t)(pinch_span0 * pinch_d0 / d), pinch_mid);
-      }
-      dirty = true;
-      return;
-    }
-    if (touch_pinch) return;  // until every finger is off
+    if (n >= 2) { touch_pinch = true; return; }
+    if (touch_pinch) return;
     const int dx = x - touch_x0, dy = y - touch_y0;
     if (!touch_drag && (abs(dx) > kDragStart || abs(dy) > kDragStart)) {
       touch_drag = true;
@@ -1888,7 +1526,6 @@ struct UITask::State {
       return;
     }
     switch (screen) {
-      case kTimeline: handleTimeline(ev); break;
       case kChats:
       case kContacts:
       case kDevice: handleTab(ev); break;
@@ -2163,7 +1800,7 @@ struct UITask::State {
   void drawTabs(Adafruit_GFX& g) {
     g.fillRect(0, 0, W, kHeaderH, kBar);
     // The open tab in bold, the others small.
-    static const char* const kNames[kTabs] = {"Timeline", "Chats", "Contacts", "Device"};
+    static const char* const kNames[kTabs] = {"Chats", "Contacts", "Device"};
     const int right = drawStatus(g);
     // Space the tabs out as far as the status on the right allows.
     const int unread = totalUnread();
@@ -2209,419 +1846,6 @@ struct UITask::State {
   void drawEmpty(Adafruit_GFX& g, const char* line1, const char* line2) {
     drawCentered(g, kBody, 110, line1, kText);
     if (line2 != nullptr) drawCentered(g, kSmall, 132, line2, kMuted);
-  }
-
-  // The label a message has on the timeline: "You: ...", "Name: ..." in channels and rooms, else its text.
-  void clipLabel(const Conv& c, const FarscapeMsg* m, char* out, size_t cap) {
-    char raw[sizeof(m->name) + 48];
-    if (m->out) snprintf(raw, sizeof(raw), "You: %.40s", m->text);
-    else if (c.kind != kDm && m->name[0] != 0) snprintf(raw, sizeof(raw), "%s: %.40s", m->name, m->text);
-    else snprintf(raw, sizeof(raw), "%.40s", m->text);
-    screenText(raw, out, cap);
-    for (char* p = out; *p != 0; p++) {
-      if (*p == '\n') *p = ' ';
-    }
-  }
-
-  void drawRuler(Adafruit_GFX& g, int y, uint32_t start, uint32_t span, float pps, int rows_bottom) {
-    g.fillRect(0, y, W, kRulerH, kBar);
-    const int tz = mesh->farscape.tzMinutes();
-    static const uint32_t kSteps[] = {10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400};
-    uint32_t step = 86400;
-    for (uint32_t st : kSteps) {
-      if (st * pps >= 48) {
-        step = st;
-        break;
-      }
-    }
-    const int32_t off = tz * 60;
-    const int64_t local_start = (int64_t)start + off;
-    for (int64_t lt = ((local_start + step - 1) / step) * step; lt < local_start + (int64_t)span; lt += step) {
-      const uint32_t t = (uint32_t)(lt - off);
-      const int x = name_w + (int)((t - start) * pps);
-      g.drawFastVLine(x, y + kRulerH, rows_bottom - y - kRulerH, kBar);
-      g.drawFastVLine(x, y + kRulerH - 3, 3, kMuted);
-      const eink::Civil c = eink::civil(t, tz);
-      char label[12];
-      if (c.hour == 0 && c.minute == 0) {
-        static const char* const kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
-        snprintf(label, sizeof(label), "%s %d", kDays[c.weekday], c.day);
-      } else if (g_clock12 && c.minute == 0) {
-        snprintf(label, sizeof(label), "%d%s", (c.hour + 11) % 12 + 1, c.hour < 12 ? "am" : "pm");
-      } else {
-        formatHM(c.hour, c.minute, label, sizeof(label));
-      }
-      const int lx = x - textWidth(kSmall, label) / 2;
-      if (lx > name_w + 1 && lx + textWidth(kSmall, label) < W) drawText(g, kSmall, lx, y + 9, label, kMuted);
-    }
-    // The span, and whether it follows the newest messages.
-    char sp[12];
-    if (span < 3600) snprintf(sp, sizeof(sp), "%um", (unsigned)((span + 30) / 60));
-    else if (span < 36000) snprintf(sp, sizeof(sp), "%.1fh", span / 3600.0f);
-    else snprintf(sp, sizeof(sp), "%uh", (unsigned)((span + 1800) / 3600));
-    g.fillRect(0, y, name_w, kRulerH, kBar);
-    drawText(g, kSmall, 6, y + 10, sp, kText);
-    const int lx = 6 + textWidth(kSmall, sp) + 6;
-    if (tl_live) {
-      drawText(g, kSmall, lx, y + 10, "live", kGood);
-    } else {
-      // Looking back: a tap here (or Now below) goes back to now and follows the clock again.
-      const int w = textWidth(kSmall, "now") + 8;
-      g.drawRoundRect(lx - 3, y + 1, w, kRulerH - 2, 3, kWarn);
-      drawText(g, kSmall, lx + 1, y + 10, "now", kWarn);
-    }
-    addHit(0, y, name_w, kRulerH, kHitButton, kBtnLatest);
-    g.drawFastVLine(name_w - 1, y, kRulerH, kSelected);
-  }
-
-  void drawTimeline(Adafruit_GFX& g) {
-    buildTimelineRows();
-    const int rows_top = kHeaderH + kRulerH;
-    const int rows_bottom = H - kTimelineBarH;
-    const uint32_t t = now();
-    const uint32_t span = tl_secs;
-    const uint32_t start = timelineStart(t);
-    const uint32_t end = start + span;
-    const float pps = (float)lane_w / span;
-    const int rows = visible_count;
-
-    // Where each conversation's row is, by channel slot and by key.
-    int16_t channel_row[MAX_GROUP_CHANNELS];
-    for (int i = 0; i < MAX_GROUP_CHANNELS; i++) channel_row[i] = -1;
-    int first_direct = rows;
-    for (int r = 0; r < rows; r++) {
-      const Conv& c = convs[visible[r]];
-      if (c.kind == kChannel) channel_row[c.channel] = r;
-      else if (first_direct == rows) first_direct = r;
-    }
-
-    // The messages that reach into view, newest first, up to kMaxClips.
-    FarscapeWeb& web = mesh->farscape;
-    int n_clips = 0;
-    for (int i = web.historyCount() - 1; i >= 0 && n_clips < kMaxClips; i--) {
-      const FarscapeMsg* m = web.historyAt(i);
-      if (m->ts > end || m->ts + span < start) continue;
-      int row = -1;
-      if (m->kind == FarscapeMsg::CHANNEL) {
-        if (m->channel < MAX_GROUP_CHANNELS) row = channel_row[m->channel];
-      } else if (m->kind == FarscapeMsg::DIRECT) {
-        for (int r = first_direct; r < rows; r++) {
-          if (memcmp(convs[visible[r]].key, m->peer, PUB_KEY_SIZE) == 0) {
-            row = r;
-            break;
-          }
-        }
-      }
-      if (row < 0) continue;
-      Clip& cl = clips[n_clips++];
-      cl.msg = i;
-      cl.row = row;
-    }
-
-    // Place them, oldest first; one that would overlap another goes below it, as on the web page.
-    int16_t right[MAX_GROUP_CHANNELS + kMaxDirect][kMaxLevels];
-    uint8_t levels[MAX_GROUP_CHANNELS + kMaxDirect];
-    for (int r = 0; r < rows; r++) {
-      levels[r] = 1;
-      for (int l = 0; l < kMaxLevels; l++) right[r][l] = -32000;
-    }
-    char label[64];
-    for (int k = n_clips - 1; k >= 0; k--) {
-      Clip& cl = clips[k];
-      const FarscapeMsg* m = web.historyAt(cl.msg);
-      clipLabel(convs[visible[cl.row]], m, label, sizeof(label));
-      const int w = textWidth(meta.font, label) + 8;
-      cl.w = w < clip_max_w ? w : clip_max_w;
-      int x = name_w + (int)(((int64_t)m->ts - (int64_t)start) * pps);
-      if (x + cl.w > W - 2 && x < W) x = W - 2 - cl.w > name_w ? W - 2 - cl.w : name_w;  // keep the newest in view
-      if (x < -1000) x = -1000;
-      cl.x = x;
-      int lvl = -1, best = 0;
-      for (int l = 0; l < kMaxLevels; l++) {
-        if (right[cl.row][l] + 3 <= x) {
-          lvl = l;
-          break;
-        }
-        if (right[cl.row][l] < right[cl.row][best]) best = l;
-      }
-      if (lvl < 0) lvl = best;
-      cl.level = lvl;
-      right[cl.row][lvl] = x + cl.w;
-      if (lvl + 1 > levels[cl.row]) levels[cl.row] = lvl + 1;
-    }
-    for (int r = 0; r < rows; r++) tl_row_h[r] = 4 + levels[r] * clip_h;
-
-    // Scroll the rows so the selected one is on screen (unless a finger moved them).
-    const int s = sel[kTimeline];
-    if (tl_first >= rows) tl_first = rows > 0 ? rows - 1 : 0;
-    if (tl_follow && s < tl_first) tl_first = s;
-    while (tl_follow) {
-      int h = 0;
-      for (int r = tl_first; r <= s && r < rows; r++) h += tl_row_h[r];
-      if (h <= rows_bottom - rows_top || tl_first >= s) break;
-      tl_first++;
-    }
-    if (tl_first < 0) tl_first = 0;
-
-    // Rows: lanes with their messages, then the names over the left edge.
-    int y = rows_top;
-    for (int r = tl_first; r < rows && y < rows_bottom; r++) {
-      const Conv& c = convs[visible[r]];
-      const int h = tl_row_h[r];
-      const uint16_t colour = trackColour(c.name);
-      if (r == s) g.fillRect(name_w, y, lane_w, h, mix(colour, kBg, 10));
-      g.drawFastHLine(0, y + h - 1, W, kBar);
-      addHit(0, y, W, (y + h < rows_bottom ? h : rows_bottom - y), kHitTlRow, r);
-      y += h;
-    }
-    drawRuler(g, kHeaderH, start, span, pps, y < rows_bottom ? y : rows_bottom);
-    if (t >= start && t <= end) {
-      const int nx = name_w + (int)((t - start) * pps);
-      g.drawFastVLine(nx, rows_top, (y < rows_bottom ? y : rows_bottom) - rows_top, kAccent);
-    }
-    for (int k = n_clips - 1; k >= 0; k--) {
-      const Clip& cl = clips[k];
-      if (cl.row < tl_first || cl.x + cl.w < name_w + 12) continue;  // off screen, or only a sliver showing
-      int ry = rows_top;
-      for (int r = tl_first; r < cl.row; r++) ry += tl_row_h[r];
-      if (ry >= rows_bottom) continue;
-      const Conv& c = convs[visible[cl.row]];
-      const FarscapeMsg* m = web.historyAt(cl.msg);
-      const uint16_t colour = trackColour(c.name);
-      const int cy = ry + 2 + cl.level * clip_h;
-      const uint16_t fill = m->out ? kMine : mix(colour, kBg, 28);
-      g.fillRect(cl.x, cy, cl.w, clip_h - 1, fill);
-      g.fillRect(cl.x, cy, 2, clip_h - 1, m->status == FarscapeMsg::FAILED ? kError : colour);
-      if (m->status == FarscapeMsg::FAILED) g.drawRect(cl.x, cy, cl.w, clip_h - 1, kError);
-      // A message that started before the left edge shows its text from the edge.
-      const int tx = cl.x > name_w ? cl.x : name_w;
-      if (n_hits < kMaxHits - kHitsKept && cy + clip_h <= rows_bottom) {
-        addHit(tx, cy, cl.x + cl.w - tx, clip_h - 1, kHitClip, k);
-      }
-      if (cl.x + cl.w - tx - 6 >= 18) {
-        clipLabel(c, m, label, sizeof(label));
-        drawClipped(g, meta.font, tx + 4, cy + 1 + meta.ascent, label, cl.x + cl.w - tx - 6, kText);
-      }
-    }
-    y = rows_top;
-    for (int r = tl_first; r < rows && y < rows_bottom; r++) {
-      const Conv& c = convs[visible[r]];
-      const int h = tl_row_h[r];
-      const uint16_t colour = trackColour(c.name);
-      g.fillRect(0, y, name_w, h, r == s ? kSelected : kBg);
-      g.fillRect(0, y, 3, h - 1, colour);
-      drawClipped(g, meta.font, 7, y + 3 + meta.ascent, c.name, name_w - 14, r == s ? kText : colour);
-      if (c.unread > 0) g.fillCircle(name_w - 6, y + 3 + (meta.ascent + 1) / 2, 2, kAccent);  // unread
-      g.drawFastVLine(name_w - 1, y, h, kSelected);
-      y += h;
-    }
-    if (rows == 0) drawEmpty(g, "No conversations yet", "Add channels from the web page");
-    if (t < kMinSaneEpoch) {
-      drawEmpty(g, "The clock isn't set yet", "It's set from network time once Wi-Fi works");
-    }
-
-    addHit(0, kHeaderH, name_w, kRulerH, kHitButton, kBtnLatest);  // the span: back to the newest
-    drawTabs(g);
-    drawTimelineBar(g);
-    if (tl_menu) drawTimelineMenu(g);
-    if (bb_write) drawWriteBubble(g);
-    else if (tl_detail) drawBigBubble(g);
-  }
-
-  // The largest big type that fits `str` in w x h; its lines are left in `lines`, *n_out of them.
-  const Type& fitBig(const char* str, int w, int h, int* n_out) {
-    for (int i = 0; i < kBigTypeCount; i++) {
-      const Type& t = kBigTypes[i];
-      int n = textlayout::wrap(str, w, charWidth, (void*)t.font, lines, kMaxLines);
-      if (n * t.line <= h || i == kBigTypeCount - 1) {
-        if (n * t.line > h) n = h / t.line;  // the smallest type still doesn't fit: as much as does
-        *n_out = n;
-        return t;
-      }
-    }
-    *n_out = 0;
-    return kBigTypes[kBigTypeCount - 1];
-  }
-
-  // The big bubble's frame, with the backdrop that closes it when tapped.
-  static constexpr int kBbX = 6, kBbY = 6, kBbW = W - 12, kBbH = H - 6 - 34;
-
-  void drawBubbleFrame(Adafruit_GFX& g, int x, uint16_t fill, uint16_t edge) {
-    g.fillRect(0, 0, W, H, mix(kBg, 0, 70));
-    addHit(0, 0, W, H, kHitDismiss, 0);
-    g.fillRoundRect(x + 3, kBbY + 4, kBbW, kBbH, 12, 0);  // its shadow
-    g.fillRoundRect(x, kBbY, kBbW, kBbH, 12, fill);
-    g.fillRoundRect(x, kBbY, 8, kBbH, 4, edge);
-    g.fillRect(x + 5, kBbY, 3, kBbH, fill);
-    addHit(x, kBbY, kBbW, kBbH, kHitBlock, 0);
-  }
-
-  // A message on its own in large type (opened by tapping it, or from the menu), as in Farscape's big bubble.
-  void drawBigBubble(Adafruit_GFX& g) {
-    const FarscapeMsg* m = findMessage(tl_detail_seq);
-    const int r = m != nullptr ? rowOf(m) : -1;
-    if (r < 0) {
-      tl_detail = false;
-      return;
-    }
-    const Conv& c = convs[visible[r]];
-    const uint16_t colour = trackColour(c.name);
-    // Where it is in its conversation.
-    FarscapeWeb& web = mesh->farscape;
-    int pos = 0, total = 0;
-    for (int i = 0; i < web.historyCount(); i++) {
-      const FarscapeMsg* h = web.historyAt(i);
-      if (h->kind == FarscapeMsg::DELETED || !inConv(c, h)) continue;
-      total++;
-      if (h == m) pos = total;
-    }
-
-    const int x = kBbX + bb_swipe;
-    drawBubbleFrame(g, x, m->out ? kMine : mix(colour, kBg, 22), m->status == FarscapeMsg::FAILED ? kError : colour);
-    char when[24], line[96], who[40], where[16];
-    formatTime(m->ts, now(), mesh->farscape.tzMinutes(), true, when, sizeof(when));
-    snprintf(where, sizeof(where), "%d of %d", pos, total);
-    const int where_w = textWidth(kBody, where);
-    snprintf(line, sizeof(line), "%s  %s", c.name, when);
-    drawClipped(g, kBody, x + 16, kBbY + 20, line, kBbW - 32 - where_w, m->out ? kText : colour);
-    drawText(g, kBody, x + kBbW - 12 - where_w, kBbY + 20, where, kMuted);
-    if (m->out) {
-      const char* st = m->status == FarscapeMsg::FAILED        ? "You, failed"
-                       : m->status == FarscapeMsg::UNCONFIRMED ? "You, not confirmed"
-                       : m->status == FarscapeMsg::DELIVERED   ? "You, delivered"
-                       : m->status == FarscapeMsg::PENDING     ? "You, sending"
-                                                               : "You";
-      drawText(g, kBold, x + 16, kBbY + 40, st, m->status == FarscapeMsg::FAILED ? kError : kText);
-    } else {
-      screenText(m->name[0] ? m->name : c.name, who, sizeof(who));
-      drawClipped(g, kBold, x + 16, kBbY + 40, who, kBbW - 32, kAccent);
-    }
-    screenText(m->text, text, sizeof(text));
-    const int text_top = kBbY + 50, text_h = kBbY + kBbH - 8 - text_top;
-    int n;
-    const Type& t = fitBig(text, kBbW - 32, text_h, &n);
-    const int block = n * t.line;
-    int y = text_top + (text_h - block) / 2;  // short messages sit in the middle
-    for (int i = 0; i < n; i++, y += t.line) {
-      drawText(g, t.font, x + 16, y + t.ascent, &text[lines[i].start], kText, lines[i].len);
-    }
-
-    // Buttons under it: previous, next, reply, open the chat, close.
-    const int by = H - 30;
-    drawButton(g, 6, by, 34, 26, "<", kBtnPrev);
-    drawButton(g, 44, by, 34, 26, ">", kBtnNext);
-    drawButton(g, 84, by, 72, 26, "Reply", kBtnReply, true);
-    drawButton(g, 162, by, 84, 26, "Open chat", kBtnOpen);
-    drawButton(g, W - 6 - 64, by, 64, 26, "Close", kBtnClose);
-  }
-
-  // Writing in large type: a reply from the big bubble, or a message to the selected row, in the colours of a
-  // message we send.
-  void drawWriteBubble(Adafruit_GFX& g) {
-    if (!has_tl_target) {
-      bb_write = false;
-      return;
-    }
-    const uint16_t colour = trackColour(tl_target.name);
-    drawBubbleFrame(g, kBbX, kMine, colour);
-    char line[64];
-    snprintf(line, sizeof(line), "To %s", tl_target.name);
-    char left[8];
-    const int remaining = draftLimit(tl_target) - tl_draft_len;
-    snprintf(left, sizeof(left), "%d", remaining);
-    const int left_w = textWidth(kBody, left);
-    drawClipped(g, kBody, kBbX + 16, kBbY + 20, line, kBbW - 40 - left_w, kText);
-    drawText(g, kBody, kBbX + kBbW - 12 - left_w, kBbY + 20, left, remaining < 10 ? kWarn : rgb(190, 205, 230));
-
-    const int text_top = kBbY + 30, text_h = kBbY + kBbH - 8 - text_top;
-    if (tl_draft_len == 0) {
-      const Type& t = kBigTypes[1];
-      drawText(g, t.font, kBbX + 16, text_top + t.ascent, "Type a message", rgb(150, 170, 205));
-      g.fillRect(kBbX + 15, text_top + 2, 3, t.line - 6, kText);
-    } else {
-      int n;
-      const Type& t = fitBig(tl_draft, kBbW - 40, text_h, &n);
-      // Long drafts in the smallest type show their end, where the cursor is.
-      const int first = n * t.line > text_h ? n - text_h / t.line : 0;
-      int y = text_top, cx = kBbX + 16, cy = text_top;
-      for (int i = first; i < n && i < first + kMaxLines; i++, y += t.line) {
-        cx = drawText(g, t.font, kBbX + 16, y + t.ascent, &tl_draft[lines[i].start], kText, lines[i].len);
-        cy = y;
-      }
-      for (int i = tl_draft_len - 1; i >= 0 && tl_draft[i] == ' '; i--) cx += charWidth((void*)t.font, ' ');
-      if (cx > kBbX + kBbW - 16) cx = kBbX + kBbW - 16;
-      g.fillRect(cx + 2, cy + 2, 3, t.line - 6, kText);
-    }
-
-    const int by = H - 30;
-    drawButton(g, 6, by, 72, 26, "Back", kBtnWriteClose);
-    if (tl_draft_len > 0) drawButton(g, W - 6 - 80, by, 80, 26, "Send", kBtnSend, true);
-    drawText(g, kSmall, 86, by + 17, "Enter sends", kMuted);
-  }
-
-  void drawTimelineBar(Adafruit_GFX& g) {
-    const int top_y = H - kTimelineBarH;
-    g.fillRect(0, top_y, W, kTimelineBarH, kBar);
-    g.drawFastHLine(0, top_y, W, kSelected);
-    if (!has_tl_target) {
-      drawText(g, kSmall, 8, top_y + 16, "Nothing to write to yet", kMuted);
-      return;
-    }
-    const uint16_t colour = trackColour(tl_target.name);
-    if (tl_draft_len == 0) {
-      // Buttons on the right: zoom out, zoom in, back to the newest, the menu.
-      int bx = W - 4 - 38;
-      drawButton(g, bx, top_y + 3, 38, 20, "Menu", kBtnMenu);
-      bx -= 3 + 32;
-      drawButton(g, bx, top_y + 3, 32, 20, "Now", kBtnLatest, tl_live);
-      bx -= 3 + 24;
-      drawButton(g, bx, top_y + 3, 24, 20, "+", kBtnZoomIn);
-      bx -= 3 + 24;
-      drawButton(g, bx, top_y + 3, 24, 20, "-", kBtnZoomOut);
-      int x = drawText(g, kSmall, 8, top_y + 11, "To ", kMuted);
-      drawClipped(g, kSmall, x, top_y + 11, tl_target.name, bx - 6 - x, colour);
-      drawClipped(g, kSmall, 8, top_y + 22, "Type, or tap a message", bx - 14, kMuted);
-      return;
-    }
-    char name[16];
-    StrHelper::strncpy(name, tl_target.name, sizeof(name));
-    int x = drawText(g, kSmall, 6, top_y + 16, name, colour);
-    x = drawText(g, kSmall, x, top_y + 16, ":", colour) + 4;
-    char left[8];
-    const int remaining = draftLimit(tl_target) - tl_draft_len;
-    snprintf(left, sizeof(left), "%d", remaining);
-    drawButton(g, W - 4 - 44, top_y + 3, 44, 20, "Send", kBtnSend, true);
-    const int right = W - 4 - 44 - 6 - textWidth(kSmall, left);
-    drawText(g, kSmall, right, top_y + 16, left, remaining < 10 ? kWarn : kMuted);
-    // The end of the message, as much as fits.
-    const char* shown = tl_draft;
-    while (*shown != 0 && textWidth(kBody, shown) > right - 10 - x) shown++;
-    int cx = drawText(g, kBody, x, top_y + 18, shown, kText);
-    for (int i = tl_draft_len - 1; i >= 0 && tl_draft[i] == ' '; i--) cx += charWidth((void*)kBody, ' ');
-    g.fillRect(cx + 1, top_y + 6, 2, kLineH - 4, kAccent);
-  }
-
-  void drawTimelineMenu(Adafruit_GFX& g) {
-    char open_label[48], name[24];
-    StrHelper::strncpy(name, has_tl_target ? tl_target.name : "", sizeof(name));
-    snprintf(open_label, sizeof(open_label), "Open %s", name);
-    const char* items[kMenuItems] = {open_label,     "Read in big bubbles", "Write in a big bubble",
-                                     "Zoom in  (+)", "Zoom out  (-)",       "Back to the newest",
-                                     "Chats",        "Contacts",            "Device"};
-    const int row_h = 22;
-    const int w = 200, h = kMenuItems * row_h + 8;
-    const int x = (W - w) / 2, y = (H - h) / 2;
-    addHit(0, 0, W, H, kHitDismiss, 0);
-    g.fillRoundRect(x, y, w, h, 6, kBar);
-    g.drawRoundRect(x, y, w, h, 6, kAccent);
-    addHit(x, y, w, h, kHitBlock, 0);
-    for (int i = 0; i < kMenuItems; i++) {
-      const int ry = y + 4 + i * row_h;
-      addHit(x, ry, w, row_h, kHitMenu, i);
-      if (i == tl_menu_sel) g.fillRect(x + 3, ry, w - 6, row_h, kSelected);
-      if (i == 3 || i == 6) g.drawFastHLine(x + 8, ry, w - 16, kSelected);
-      drawClipped(g, kBody, x + 10, ry + 16, items[i], w - 20, kText);
-    }
   }
 
   void drawChats(Adafruit_GFX& g) {
@@ -3006,7 +2230,6 @@ struct UITask::State {
     g.fillScreen(kBg);
     g.setTextWrap(false);
     switch (screen) {
-      case kTimeline: drawTimeline(g); break;
       case kChats: drawChats(g); break;
       case kContacts: drawContacts(g); break;
       case kDevice: drawDevice(g); break;
@@ -3036,7 +2259,6 @@ struct UITask::State {
     sig = sig * 31 + mesh->farscape.readRev();    // read in a browser
     sig = sig * 31 + mesh->getNumContacts();
     sig = sig * 31 + (touch.found() ? 1 : 0) + (input.hasKeyboard() ? 2 : 0);
-    if (screen == kTimeline && tl_live) sig = sig * 31 + t / (tl_secs / lane_w + 1);  // follow the clock
     return sig;
   }
 };
@@ -3075,9 +2297,7 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
   s->contacts = static_cast<ContactRow*>(allocate(sizeof(ContactRow) * MAX_CONTACTS));
   s->visible = static_cast<int16_t*>(allocate(sizeof(int16_t) * list_cap));
   s->msg_idx = static_cast<int16_t*>(allocate(sizeof(int16_t) * history));
-  s->clips = static_cast<Clip*>(allocate(sizeof(Clip) * kMaxClips));
-  if (s->convs == nullptr || s->contacts == nullptr || s->visible == nullptr || s->msg_idx == nullptr ||
-      s->clips == nullptr) {
+  if (s->convs == nullptr || s->contacts == nullptr || s->visible == nullptr || s->msg_idx == nullptr) {
     TDeckBoot::mark("ERROR: UI buffers allocation failed");
     Adafruit_GFX& g = _display->gfx();
     g.fillScreen(kBg);
@@ -3109,8 +2329,7 @@ void UITask::onMessageRecv(mesh::Packet* pkt, const ContactInfo& from, uint8_t t
   if (_s == nullptr) return;
   State& s = *_s;
   const bool watching = s.awake() &&
-                        ((s.screen == kTimeline && s.tl_live && !s.tl_menu && !s.tl_detail && !s.bb_write) ||
-                         (s.screen == kConvo && s.open.kind != kChannel &&
+ ((s.screen == kConvo && s.open.kind != kChannel &&
                           memcmp(s.open.key, from.id.pub_key, PUB_KEY_SIZE) == 0));
   if (!watching) {
     char msg[160];
@@ -3128,8 +2347,7 @@ void UITask::onChannelMessageRecv(mesh::Packet* pkt, ChannelDetails& channel_det
   char name[33];
   screenText(channel_details.name, name, sizeof(name));
   const bool watching = s.awake() &&
-                        ((s.screen == kTimeline && s.tl_live && !s.tl_menu && !s.tl_detail && !s.bb_write) ||
-                         (s.screen == kConvo && s.open.kind == kChannel && strcmp(s.open.name, name) == 0));
+ ((s.screen == kConvo && s.open.kind == kChannel && strcmp(s.open.name, name) == 0));
   if (!watching) {
     char msg[200];
     snprintf(msg, sizeof(msg), "%s  %s", channel_details.name, text);
@@ -3161,8 +2379,6 @@ void UITask::loop() {
   const unsigned long now_ms = millis();
 
   s.wake_delay.active(now_ms);  // expire even when no input arrives
-  // On the Timeline, rolling sideways slides through time; elsewhere it changes tab.
-  s.input.setPanning(s.screen == kTimeline && !s.tl_menu && !s.tl_detail && !s.bb_write);
   for (int ev = s.input.read(); ev != TDeckInput::kNone; ev = s.input.read()) {
     if (!s.awake()) {
       s.wake();
@@ -3172,16 +2388,6 @@ void UITask::loop() {
     s.last_input = millis();
     if (s.wake_delay.active(millis())) continue;
     s.handle(ev);
-  }
-  {
-    const float px = s.input.takePan();
-    if (px != 0 && !s.awake()) {
-      s.wake();
-      s.wake_delay.start(millis(), kWakeIgnoreMs);
-    } else if (px != 0 && !s.wake_delay.active(millis())) {
-      s.last_input = millis();
-      s.panBy(px);
-    }
   }
   {
     TDeckTouch::Point raw[2];

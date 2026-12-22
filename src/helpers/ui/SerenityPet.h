@@ -1,0 +1,375 @@
+#pragma once
+#include "dx/PetColour.h"
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+// All calls run on the radio loop. Only Save survives reboot.
+struct SerenityPet {
+  struct Legacy {
+    uint32_t version = 1, id = 0, age = 0, events = 0;
+    uint8_t enabled = 0, hosting = 0, colour = 0, food = 75, happy = 75, dirt = 0;
+  };
+  struct Traits {
+    uint8_t body = 6, scales = 6, eyes = 6;
+    bool valid() const { return PetColour::valid(body) && PetColour::valid(scales) && PetColour::valid(eyes); }
+  } guestTraits;
+  struct Save : Legacy {
+    uint32_t generation = 1;
+    Traits traits, egg;
+    uint8_t pending = 0;
+    Save() { version = 2; }
+    bool valid() const {
+      return version == 2 && id && colour < 6 && traits.valid() && egg.valid() && pending <= 1 &&
+             generation && food <= 100 && happy <= 100 && dirt <= 5;
+    }
+  } s;
+  uint32_t guestSpecies = 0;
+  // Body 6 means use the selected legacy palette on a locally created pet.
+  uint8_t body() const { return s.traits.body == 6 ? s.colour : s.traits.body; }
+  void changeColour(int direction = 1) {
+    s.colour = (s.colour + 6 + direction) % 6;
+    s.traits.body = 6;
+    dirty = true;
+  }
+  bool canBreed() const {
+    return s.enabled && !s.pending && phase == Home && visitor == Present && !returning &&
+           guestSpecies == 0 && stage() >= 2 && guestStage >= 2 && host.id != s.id;
+  }
+  bool breed(uint32_t sample) {
+    if (!canBreed()) return false;
+    s.egg.body = PetColour::inherit(body(), guestTraits.body, sample & 255);
+    s.egg.scales = PetColour::inherit(s.traits.scales, guestTraits.scales, (sample >> 8) & 255);
+    s.egg.eyes = PetColour::inherit(s.traits.eyes, guestTraits.eyes, (sample >> 16) & 255);
+    s.pending = 1;
+    dirty = true;
+    return true;
+  }
+  bool canHatch() const {
+    return s.enabled && s.pending && phase == Home && visitor != Present && visitor != Reserved;
+  }
+  bool hatch(uint32_t id, uint32_t now) {
+    if (!canHatch() || !id || id == s.id) return false;
+    s.traits = s.egg;
+    uint8_t palette = PetColour::fallback(s.traits.body);
+    s.colour = palette < 6 ? palette : 4;
+    s.id = id;
+    ++s.generation;
+    s.pending = s.dirt = 0;
+    s.age = s.events = 0;
+    s.happy = s.food = 75;
+    result = "Home";
+    minute = now;
+    dirty = true;
+    return true;
+  }
+  struct Trip {
+    uint8_t key[32] = {};
+    uint32_t tx = 0, id = 0;
+    bool matches(const uint8_t* who, uint32_t t, uint32_t f) const {
+      return tx == t && id == f && !memcmp(who, key, 32);
+    }
+    void set(const uint8_t* who, uint32_t t, uint32_t f) {
+      memcpy(key, who, 32);
+      tx = t;
+      id = f;
+    }
+  } dest, host;
+  enum Phase { Home, Request, Commit, Away, Recall, Uncertain } phase = Home;
+  enum Visitor { Empty, Reserved, Present, Returned } visitor = Empty;
+  uint32_t due = 0, expiry = 0, minute = 0, lastReply = 0;
+  unsigned attempts = 0, guestStage = 0, guestColour = 0;
+  struct Delivery {
+    bool queued;
+    uint32_t ack, timeout;
+    bool tracked;
+    Delivery(bool sent, uint32_t hash, uint32_t ms, bool hasAck = true)
+        : queued(sent), ack(hash), timeout(ms), tracked(hasAck) {}
+  };
+  // The slot (including completed or cancelled identity) lasts until replacement.
+  bool returning = false, cancelled = false, arrivedAck = false;
+  unsigned returnAttempts = 0, arrivalAttempts = 0, ackCount = 0;
+  uint32_t guestDue = 0, hashes[4] = {}, deadline = 0;
+  char frame[96] = {};
+  bool sleeping = false, dirty = false;
+  char name[24] = "Serenity", guest[24] = {};
+  const char* result = "Home";
+#ifdef PET_COLOR
+  static constexpr char mode = 'C';
+#else
+  static constexpr char mode = 'M';
+#endif
+  unsigned stage() const { return s.age < 60 ? 0 : s.age < 360 ? 1 : s.age < 4320 ? 2 : 3; }
+  const char* life() const {
+    return s.age < 5      ? "Egg"
+           : stage() == 0 ? "Fry"
+           : stage() == 1 ? "Young"
+           : stage() == 2 ? "Adult"
+                          : "Elder";
+  }
+  bool visible() const { return phase == Home || phase == Request; }
+  void feed() {
+    if (sleeping || !visible()) return;
+    s.food = s.food > 80 ? 100 : s.food + 20;
+    s.happy = s.happy > 95 ? 100 : s.happy + 5;
+    dirty = true;
+  }
+  void activity() {
+    if (s.enabled && ++s.events % 10 == 0) feed();
+  }
+  void tick(uint32_t now, uint32_t utc, int offset) {
+    unsigned hour = ((utc + offset * 60) / 3600) % 24;
+    sleeping = utc >= 1735689600UL && (hour >= 21 || hour < 7);
+    if (!s.enabled) {
+      minute = now;
+      return;
+    }
+    while (now - minute >= 60000) {
+      minute += 60000;
+      ++s.age;
+      if (s.age % 15 == 0) {
+        if (!sleeping && s.food) --s.food;
+        if (s.age % 60 == 0 && s.dirt < 5) ++s.dirt;
+        if ((!s.food || s.dirt) && s.happy) --s.happy;
+      }
+      if (s.age % 5 == 0) dirty = true;
+    }
+    expire(now);
+  }
+  void setName(const char* node) {
+    size_t length = strnlen(node, sizeof(name) - 1);
+    while (length && ((unsigned char)node[length] & 0xc0) == 0x80) --length;
+    memcpy(name, node, length);
+    name[length] = 0;
+    for (char* p = name; *p; p++)
+      if (*p == '|' || (unsigned char)*p < 32) *p = '_';
+    if (!name[0]) strcpy(name, "Serenity");
+  }
+  void expire(uint32_t now) {
+    if (visitor == Reserved && int32_t(now - expiry) >= 0) {
+      cancelled = true;
+      visitor = Returned;
+    }
+  }
+  void beginPhase(Phase next, uint32_t now, const char* status) {
+    phase = next;
+    due = now;
+    deadline = now + 120000;
+    attempts = 0;
+    result = status;
+  }
+  void start(const uint8_t* key, uint32_t tx, uint32_t now) {
+    if (phase != Home) return;
+    dest.set(key, tx, s.id);
+    snprintf(frame, sizeof frame, "LFG1|REQ|%u|%u|%u|%s", tx, s.id, stage(), name);
+    beginPhase(Request, now, "Requesting");
+  }
+  void recall(uint32_t now) {
+    if (phase == Home || phase == Recall) return;
+    snprintf(frame, sizeof frame, "LFG1|RECALL|%u|%u", dest.tx, dest.id);
+    beginPhase(Recall, now, "Recalling");
+  }
+  bool returnPending(uint32_t now) const {
+    return returning && (returnAttempts < 4 || int32_t(now - guestDue) < 0);
+  }
+  bool returnGuest(uint32_t now) {
+    if (visitor != Present || returnPending(now)) return false;
+    returning = true;
+    guestDue = now;
+    returnAttempts = ackCount = 0;
+    return true;
+  }
+  bool acknowledge(uint32_t hash) {
+    if (visitor != Present) return false;
+    for (unsigned i = 0; i < ackCount; ++i) {
+      if (hashes[i] != hash) continue;
+      if (returning) {
+        visitor = Returned;
+        returning = false;
+      } else {
+        arrivedAck = true;
+      }
+      ackCount = 0;
+      return true;
+    }
+    return false;
+  }
+  // Keep simple void send callbacks usable for legacy transports without ACK reporting.
+  template <class Send>
+  static auto transmit(Send& send, const uint8_t* key, const char* msg, int)
+      -> decltype(Delivery(send(key, msg))) {
+    return send(key, msg);
+  }
+  template <class Send>
+  static Delivery transmit(Send& send, const uint8_t* key, const char* msg, long) {
+    send(key, msg);
+    return {true, 0, 0, false};
+  }
+  static uint32_t delayFor(unsigned attempt, uint32_t timeout) {
+    uint32_t delay = attempt < 4 ? 10000UL << (attempt - 1) : 60000UL;
+    uint32_t route = timeout > 59000 ? 120000 : 2 * timeout + 2000;
+    return route > delay ? route : delay;
+  }
+  template <class Send>
+  void pollGuest(uint32_t now, Send& send) {
+    if (visitor != Present || (!returning && arrivedAck) || int32_t(now - guestDue) < 0) return;
+    unsigned& count = returning ? returnAttempts : arrivalAttempts;
+    if (count >= 4) return;
+    char msg[64];
+    snprintf(msg, sizeof msg, "LFG1|%s|%u|%u%s", returning ? "RETURN" : "ARRIVED", host.tx, host.id,
+             returning ? (mode == 'C' ? "|C" : "|M") : "");
+    Delivery d = transmit(send, host.key, msg, 0);
+    if (d.queued && d.tracked) hashes[ackCount++] = d.ack;
+    guestDue = now + delayFor(++count, d.timeout);
+  }
+  template <class Send>
+  void poll(uint32_t now, Send send) {
+    expire(now);
+    pollGuest(now, send);
+    if (phase != Request && phase != Commit && phase != Recall) return;
+    if (int32_t(now - deadline) >= 0 || (attempts >= 4 && int32_t(now - due) >= 0)) {
+      if (phase == Request || (phase == Commit && !attempts)) {
+        phase = Home;
+        result = "No reply";
+      } else {
+        phase = Uncertain;
+        result = "Unconfirmed - retry recall";
+      }
+      return;
+    }
+    if (int32_t(now - due) < 0) return;
+    Delivery d = transmit(send, dest.key, frame, 0);
+    due = now + (d.queued ? delayFor(++attempts, d.timeout) : 10000);
+  }
+  static bool number(const char* p, uint32_t& out) {
+    if (!p || !*p) return false;
+    out = 0;
+    for (; *p; p++) {
+      unsigned d = *p - '0';
+      if (d > 9 || out > (UINT32_MAX - d) / 10) return false;
+      out = 10 * out + d;
+    }
+    return true;
+  }
+  template <class Send>
+  bool receive(const uint8_t* key, const char* msg, uint32_t now, Send send) {
+    if (!s.enabled || !msg || strncmp(msg, "LFG1|", 5) || strlen(msg) >= 160) return false;
+    expire(now);
+    char b[160];
+    strcpy(b, msg);
+    char* f[18] = {b};
+    unsigned n = 1;
+    for (char* p = b; *p; p++)
+      if (*p == '|') {
+        if (n == 18 || !p[1] || p[1] == '|') return false;
+        *p = 0;
+        f[n++] = p + 1;
+      }
+    uint32_t t, id;
+    if (n < 4 || !number(f[2], t) || !number(f[3], id)) return false;
+    auto is = [&](const char* v) { return !strcmp(v, f[1]); };
+    if (is("ACK") || is("ARRIVED") || is("RETURN") || is("BUSY")) {
+      if (phase == Home || !dest.matches(key, t, id)) return true;
+      if (is("ACK") && phase == Request) {
+        if (int32_t(now - deadline) >= 0) return true;
+        // Legacy RX requires exactly nine fields. S1 peers also accept panel and species.
+        bool modern = n >= 5 && !strcmp(f[4], "S1");
+        auto& g = s.traits;
+        int used = snprintf(frame, sizeof frame, "LFG1|COMMIT|%u|%u|%c|%u|%u|%u|65535", t, id, mode,
+                            s.colour, PetColour::fallback(g.scales), PetColour::fallback(g.eyes));
+        if (modern) {
+          if (body() > 6 || g.scales > 6 || g.eyes > 6)
+            used += snprintf(frame + used, sizeof(frame) - used, "|H1|%u|%u|%u", body(), g.scales, g.eyes);
+          snprintf(frame + used, sizeof(frame) - used, "|P1|0|S1|0");
+        }
+        beginPhase(Commit, now, "Sending");
+      } else if (is("BUSY") && phase == Request) {
+        phase = Home;
+        result = "Host busy";
+      } else if (is("ARRIVED") && (phase == Commit || phase == Uncertain)) {
+        phase = Away;
+        result = "Visiting";
+      } else if (is("RETURN")) {
+        phase = Home;
+        result = "Returned";
+        if (n == 6 && !strcmp(f[4], "C") && !strcmp(f[5], "AQUARIUM1")) result = "Aquarium saved a copy";
+        if (n == 6 && !strcmp(f[5], "CANCEL1")) result = "Visit cancelled";
+      }
+      return true;
+    }
+    bool same = visitor != Empty && host.matches(key, t, id);
+    auto reply = [&](const char* verb) {
+      if (lastReply && now - lastReply < 800 && !strcmp(verb, "BUSY")) return;
+      lastReply = now;
+      char out[80];
+      const char* suffix = "";
+      if (!strcmp(verb, "ACK")) suffix = "|S1";
+      if (!strcmp(verb, "RETURN")) suffix = mode == 'C' ? "|C" : "|M";
+      snprintf(out, sizeof out, "LFG1|%s|%u|%u%s%s", verb, t, id, suffix,
+               cancelled && !strcmp(verb, "RETURN") ? "|CANCEL1" : "");
+      send(key, out);
+    };
+    if (same && returning && (is("REQ") || is("COMMIT"))) return true;
+    if (is("REQ")) {
+      uint32_t st;
+      if (n < 5 || !number(f[4], st) || st > 3) return false;
+      if (same && visitor == Returned) {
+        reply("RETURN");
+        return true;
+      }
+      if (!same) {
+        if (!s.hosting || sleeping || visitor == Reserved || visitor == Present) {
+          reply("BUSY");
+          return true;
+        }
+        host.set(key, t, id);
+        cancelled = arrivedAck = false;
+        arrivalAttempts = returnAttempts = ackCount = 0;
+        guestStage = st;
+        guestColour = 0;
+        snprintf(guest, sizeof guest, "%.23s", n > 5 ? f[5] : "DX Fish");
+        visitor = Reserved;
+        expiry = now + 300000;
+      }
+      reply("ACK");
+    } else if (is("COMMIT")) {
+      if (!same) return true;
+      if (visitor == Returned) {
+        reply("RETURN");
+        return true;
+      }
+      if (visitor == Reserved) {
+        uint32_t c = 0;
+        if (n != 4 && (n < 6 || (strcmp(f[4], "M") && strcmp(f[4], "C")) || !number(f[5], c) || c > 6))
+          return false;
+        // Modern DX supplies a legacy body colour before its optional H1/P1/S1 metadata.
+        guestColour = (n >= 6 && !strcmp(f[4], "C") && c < 6) ? c : 4;
+        guestTraits = Traits{};
+        guestTraits.body = guestColour;
+        uint32_t v;
+        if (n >= 8 && number(f[6], v) && v <= 6) guestTraits.scales = v;
+        if (n >= 8 && number(f[7], v) && v <= 6) guestTraits.eyes = v;
+        if (n > 9 && !strcmp(f[9], "H1"))
+          PetColour::extension(strstr(msg, "|H1|"), guestTraits.body, guestTraits.scales, guestTraits.eyes);
+        guestSpecies = 0;
+        for (unsigned i = 9; i < n; ++i) {
+          if (!strcmp(f[i], "S1") && (i + 1 >= n || !number(f[i + 1], guestSpecies))) return false;
+        }
+        visitor = Present;
+        guestDue = now;
+      }
+      pollGuest(now, send);
+    } else if (is("RECALL")) {
+      if (!same) return true;
+      if (visitor == Reserved) {
+        cancelled = true;
+        visitor = Returned;
+      }
+      if (visitor == Returned) reply("RETURN");
+      else if (returnGuest(now)) pollGuest(now, send);
+    } else
+      return false;
+    return true;
+  }
+};
+extern SerenityPet pet;
