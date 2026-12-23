@@ -185,6 +185,34 @@ static void startMdns() {
 }
 #endif
 
+#ifdef SERENITY_PET
+#include <Preferences.h>
+SerenityPet pet;
+static Preferences* loadPet() {
+  static Preferences prefs;
+  static bool ready = false;
+  if (!ready) {
+    if (!prefs.begin("serenityPet", false)) return nullptr;
+    ready = true;
+    SerenityPet::Save saved;
+    const size_t length = prefs.getBytesLength("state");
+    if (length == sizeof(SerenityPet::Legacy)) {
+      auto& legacy = static_cast<SerenityPet::Legacy&>(saved);
+      if (prefs.getBytes("state", &legacy, length) == length && legacy.version == 1) {
+        saved.version = 2;
+        pet.dirty = true;
+      }
+    } else if (length == sizeof(saved) && prefs.getBytes("state", &saved, length) != length) {
+      saved = SerenityPet::Save{};
+    }
+    if (saved.valid()) pet.s = saved;
+    else pet.s.id = esp_random() | 1;
+    pet.minute = millis();
+  }
+  return &prefs;
+}
+#endif
+
 void setup() {
   Serial.begin(115200);
   board.begin();
@@ -369,6 +397,9 @@ void setup() {
 #endif
 
 #ifdef DISPLAY_CLASS
+#ifdef SERENITY_PET
+  loadPet();  // The initial page depends on the saved enable flag.
+#endif
 #ifdef UI_SHARED_READ_MARKS
   ui_task.setWebHistory(the_mesh.farscape);
 #endif
@@ -403,31 +434,11 @@ static void loopDuringDisplayRefresh() {
 #endif
 
 #ifdef SERENITY_PET
-#include <Preferences.h>
-SerenityPet pet;
 static void petLoop() {
-  static Preferences prefs;
-  static bool ready = false;
   static uint32_t writeAt = 0;
+  auto* prefs = loadPet();
+  if (!prefs) return;
   uint32_t now = millis();
-  if (!ready) {
-    if (!prefs.begin("serenityPet", false)) return;
-    ready = true;
-    SerenityPet::Save saved;
-    const size_t length = prefs.getBytesLength("state");
-    if (length == sizeof(SerenityPet::Legacy)) {
-      auto& legacy = static_cast<SerenityPet::Legacy&>(saved);
-      if (prefs.getBytes("state", &legacy, length) == length && legacy.version == 1) {
-        saved.version = 2;
-        pet.dirty = true;
-      }
-    } else if (length == sizeof(saved) && prefs.getBytes("state", &saved, length) != length) {
-      saved = SerenityPet::Save{};
-    }
-    if (saved.valid()) pet.s = saved;
-    else pet.s.id = esp_random() | 1;
-    pet.minute = now;
-  }
   pet.tick(now, rtc_clock.getCurrentTime(), the_mesh.farscape.tzMinutes());
   if (pet.s.enabled) {
     pet.poll(now, [](const uint8_t* key, const char* msg) {
@@ -438,7 +449,7 @@ static void petLoop() {
     });
   }
   if (pet.dirty && int32_t(now-writeAt)>=0) {
-    pet.dirty = prefs.putBytes("state", &pet.s, sizeof(pet.s)) != sizeof(pet.s);
+    pet.dirty = prefs->putBytes("state", &pet.s, sizeof(pet.s)) != sizeof(pet.s);
     writeAt = now + 5000;
   }
 }

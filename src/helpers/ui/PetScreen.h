@@ -12,7 +12,7 @@ inline uint32_t tankInterval(bool paper, bool idle, unsigned clockStep = 1) {
   return idle || pet.sleeping ? 30000 : 4000;
 }
 
-inline void drawPaperTank(DisplayDriver& d, unsigned frame) {
+inline void drawPaperTank(DisplayDriver& d, unsigned frame, const char* action, const char* detail) {
   using namespace pet_art;
   const int w = d.width(), h = d.height();
   const int floor = h - 43;
@@ -58,9 +58,12 @@ inline void drawPaperTank(DisplayDriver& d, unsigned frame) {
   for (int i = 0; i < pet.s.dirt; ++i) d.fillRect(27 + i * 4, floor - 4, 2, 2);
   char stats[32];
   snprintf(stats, sizeof(stats), "Food %u  Joy %u", pet.s.food, pet.s.happy);
-  d.drawTextCentered(cx, h - 35, stats);
+  const char* info = detail ? detail : stats;
+  if (d.getTextWidth(info) <= w - 6) d.drawTextCentered(cx, h - 35, info);
+  else d.drawTextEllipsized(3, h - 35, w - 6, info);
   const char* status = !pet.visible() ? (pet.phase == pet.Uncertain ? "Retry recall" : pet.result)
                        : pet.sleeping ? "Sleeping" : pet.life();
+  if (action) status = action;
   if (d.getTextWidth(status) <= w - 6) d.drawTextCentered(cx, h - 18, status);
   else d.drawTextEllipsized(3, h - 18, w - 6, status);
 }
@@ -81,17 +84,20 @@ inline void drawShell(DisplayDriver& d, int x, int y, int z, unsigned age) {
   }
 }
 
-inline void drawPet(DisplayDriver& d, const char* clock, int unread, bool idle = false, unsigned step = 1) {
+inline void drawPet(DisplayDriver& d, const char* clock, int unread, bool idle = false, unsigned step = 1,
+                    const char* action = nullptr, const char* detail = nullptr) {
   int w = d.width(), h = d.height(), z = w >= 240 && h >= 120 ? 2 : 1;
   d.setTextSize(z);
   d.setColor(UIColor::primary_txt);
-  d.drawTextLeftAlign(3, 2, clock);
+  const bool largePaper = d.isEink() && w >= 112 && h >= 112;
+  if (detail && !largePaper) d.drawTextEllipsized(3, 1, w - 6, detail);
+  else d.drawTextLeftAlign(3, 2, clock);
   char count[24];
   snprintf(count, sizeof count, "%d new", unread);
   if (unread >= 0) d.drawTextRightAlign(w - 3, 2, count);
   unsigned frame = millis() / tankInterval(d.isEink(), idle, step);
-  if (d.isEink() && w >= 112 && h >= 112) {
-    drawPaperTank(d, frame);
+  if (largePaper) {
+    drawPaperTank(d, frame, action, detail);
     return;
   }
   const bool paper = d.isEink();
@@ -99,7 +105,7 @@ inline void drawPet(DisplayDriver& d, const char* clock, int unread, bool idle =
   const bool pair = guest && pet.visible();
   const int sway = (int)(frame % 4) - 2;
   // Small displays keep the centre clear for fish and show two live care meters.
-  if (w >= 112 && h >= 58) {
+  if (!detail && w >= 112 && h >= 58) {
     const int meter = 12*z;
     for (int i=0; i<2; ++i) {
       int x = w/2 + (i ? 2*z : -meter-2*z);
@@ -165,6 +171,7 @@ inline void drawPet(DisplayDriver& d, const char* clock, int unread, bool idle =
   for (int i = 0; i < pet.s.dirt; i++) d.fillRect(4 + i * 5 * z, h - 13 * z, 2 * z, 2 * z);
   const char* label = pet.phase == pet.Uncertain ? "Retry recall" : pet.phase != pet.Home ? pet.result
                       : pet.sleeping ? "Sleeping" : pet.life();
+  if (action) label = action;
   if (d.getTextWidth(label) > w - 6) d.drawTextEllipsized(3, h - 10*z, w - 6, label);
   else d.drawTextCentered(w/2, h - 10*z, label);
 }

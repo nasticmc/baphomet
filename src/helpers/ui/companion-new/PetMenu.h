@@ -6,7 +6,7 @@
 
 // Main-loop only. Keep a peer's key rather than trusting a contact index after a sync.
 class PetMenu {
-  enum Item { Back, Power, Feed, Clean, Colour, Hosting, Peer, Travel, Return, Breed, Hatch, Count };
+  enum Item { Feed, Clean, Colour, Hosting, Peer, Travel, Return, Breed, Hatch, Back, Enable };
   uint32_t armed = 0;
   int item = Back, peer = -1;
   uint8_t key[32] = {};
@@ -32,7 +32,7 @@ class PetMenu {
   void toggle() {
     armed = 0;
     active = !active;
-    item = pet.s.enabled ? Back : Power;
+    item = pet.s.enabled ? Feed : Enable;
     notice = nullptr;
   }
 
@@ -41,22 +41,26 @@ class PetMenu {
     if (event == BUTTON_EVENT_TRIPLE_CLICK) { active = false; return; }
     if (event != BUTTON_EVENT_LONG_PRESS) {
       armed = 0;
-      int n = pet.s.enabled ? Count : Feed;
-      item = (item + n + (event == BUTTON_EVENT_DOUBLE_CLICK ? -1 : 1)) % n;
+      if (!pet.s.enabled) item = item == Back ? Enable : Back;
+      else {
+        const int count = Back + 1;
+        item = (item + count + (event == BUTTON_EVENT_DOUBLE_CLICK ? -1 : 1)) % count;
+      }
       return;
     }
     if (item == Back) { active = false; return; }
-    if (item == Power) {
+    if (item == Enable) {
+      if (pet.s.enabled) { item = Feed; return; }
       if (pet.phase != pet.Home || pet.visitor == pet.Present || pet.visitor == pet.Reserved) {
         notice = "Finish visit first";
         return;
       }
-      pet.s.enabled = !pet.s.enabled;
-      if (!pet.s.enabled) pet.s.hosting = 0;
+      pet.s.enabled = true;
+      item = Feed;
       pet.dirty = true;
       return;
     }
-    if (!pet.s.enabled) { item = Power; return; }
+    if (!pet.s.enabled) { item = Enable; return; }
     switch (item) {
       case Feed:
         if (!pet.visible() || pet.sleeping) notice = "Away or asleep";
@@ -100,15 +104,20 @@ class PetMenu {
   }
 
   int render(DisplayDriver& d, BaseChatMesh& mesh) {
-    if (!pet.s.enabled && item > Power) item = Power;
-    const char* actions[] = {"Exit Aquarium", pet.s.enabled ? "Disable pet" : "Enable pet",
-      "Feed", "Clean", "Change colour", pet.s.hosting ? "Close hosting" : "Allow visitors",
-      "Next destination", pet.phase == pet.Home ? "Visit" : "Recall", "Return guest", "Breed", "Retire and hatch"};
+    if (!pet.s.enabled && item != Back) item = Enable;
+    if (pet.s.enabled && item == Enable) item = Feed;
+    const char* actions[] = {"Feed", "Clean", "Change colour",
+      pet.s.hosting ? "Close hosting" : "Allow visitors", "Next destination",
+      pet.phase == pet.Home ? "Visit" : "Recall", "Return guest", "Breed",
+      "Retire and hatch", "Back to tank", "Enable pet"};
+    if (!pet.s.enabled) {
+      d.setColor(UIColor::primary_txt);
+      d.setTextSize(1);
+      d.drawTextCentered(d.width()/2, d.height()/2 - 16, notice ? notice : "Aquarium");
+      d.drawTextCentered(d.width()/2, d.height()/2 + 2, item == Back ? "Back" : actions[item]);
+      return 2000;
+    }
     const char* colours[] = {"Coral","Tangerine","Gold","Mint","Lagoon","Orchid"};
-    int w = d.width(), h = d.height();
-    bool tall = h >= 112;
-    d.setColor(UIColor::primary_txt);
-    d.setTextSize(1);
     char stats[40];
     snprintf(stats, sizeof(stats), "Food %u  Joy %u", pet.s.food, pet.s.happy);
     const char* detail = stats;
@@ -118,14 +127,15 @@ class PetMenu {
     if (item == Clean) detail = pet.s.dirt ? "Needs cleaning" : "Clean";
     if (item == Colour) detail = colours[pet.s.colour];
     if (item == Return) detail = pet.visitor == pet.Present ? (pet.returnPending(millis()) ? "Returning" : pet.guest) : "No guest";
-    if (item == Peer) {
+    if (item == Peer || (item == Travel && pet.phase == pet.Home)) {
       auto c = peer < 0 ? nullptr : mesh.lookupContactByPubKey(key, 32);
       detail = c ? c->name : "None selected";
     }
-    d.drawTextCentered(w / 2, 1, pet.s.enabled ? pet.life() : "Aquarium");
-    d.drawTextEllipsized(2, h / 4, w - 4, notice ? notice : detail);
-    d.drawTextCentered(w / 2, h / 2, actions[item]);
-    d.drawTextCentered(w / 2, h - (tall ? 20 : 10), "Tap next / Hold OK");
-    return d.isEink() ? 15000 : 1000;
+    if (item == Hatch && armed && millis() - armed >= 8000) {
+      armed = 0;
+      notice = nullptr;
+    }
+    drawPet(d, pet.life(), -1, false, 1, actions[item], notice ? notice : detail);
+    return tankInterval(d.isEink(), false);
   }
 };

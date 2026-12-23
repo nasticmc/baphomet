@@ -13,17 +13,17 @@ Choose the exact board, memory and screen variant. T-Deck and T-Deck Plus use th
 ## Raise a fish
 
 1. Open the device web companion and choose **Aquarium → Enable pet**. Set a web password first on shared networks. By default Baphomet allows access without a password. The radio owns the fish, so all browsers see the same state.
-2. Choose **Show clock** and a nonzero screen timeout to see the aquarium when idle. Screen-off and night settings still take priority. Wake normally to return to chat. The web tank is available independently. On T-Deck, the bottom of device Settings also has Aquarium, care, hosting, destination and travel rows.
+2. Choose **Show clock** and a nonzero screen timeout to see the aquarium when idle. Screen-off and night settings still take priority.
 3. The egg hatches after five minutes of enabled uptime. Expect Young at one hour, Adult at six hours and Elder at three days. The fish continues aging with the display off. It does not die or age during power loss. Progress checkpoints every five minutes with additional writes after actions. Allow several seconds for settings to save. The original Aquarium settings migrate on first boot. Back up before switching firmware. The browser settings export does not include the pet.
 4. Feed, clean and change colour through the controls. Every ten incoming direct or channel messages earns a meal while home and awake. Sleeping hours are 21:00 to 07:00 at the radio’s local time. Check the time zone if travel is locked. Without a valid clock the fish stays awake.
 
 ## Radio controls
 
-Open Aquarium directly even when the idle clock is off. On companion displays with cycling home pages, advance one page from the main screen. The clock timeout only controls idle display.
+With the pet enabled, the aquarium is the first page after startup. Advance one page for the usual home screen or Chats. If the pet is off, the radio starts on that screen instead. You can still open the tank with the idle clock off. To turn the pet off, use **Aquarium → Disable pet** in the web companion.
 
 - **ThinkNode M5** — After the first eight seconds of startup, hold button 2 for one second to switch between the tank and home. If the pet is disabled, hold the main button on Enable pet to start. A short press of button 2 still controls the light, a double press requests a full refresh and a triple press switches off the screen.
-- **Single-button controls including M5** — Hold the main button on the tank or idle clock to open care controls. Tap to advance, double-tap to go back, hold to select and triple-tap to leave the menu. For other input layouts use the browser for care.
-- **T-Deck and T-Deck Plus** — Choose **Tank** in the top bar or **Aquarium** from quick settings. Tap Enable Aquarium to start. Tap any control, press its number or roll up and down and click to select. Roll sideways to switch tabs. Backspace returns to Chats. Disable the pet under Device → Settings.
+- **Single-button controls including M5** — Hold the main button on the tank or idle clock to open care controls. The selected action appears below the fish. Tap to advance, double-tap to go back, hold to select and triple-tap to leave the menu. For other input layouts use the browser for care.
+- **T-Deck and T-Deck Plus** — Choose **Tank** in the top bar or **Aquarium** from quick settings. Tap **Enable Aquarium** if needed. Tap the arrows below the fish or roll up and down to browse actions. Tap the centre, click the trackball or press Enter to select. Number keys 1–9 run actions directly. Roll sideways to switch tabs. Backspace returns to Chats.
 
 ### T-Deck controls
 

@@ -4,7 +4,7 @@
 #endif
 // The on-device chat for the LilyGo T-Deck (TDECK_DEVICE_UI builds): see helpers/ui/tdeck/UITask.h.
 //
-// Four tabs (Chats, Contacts, Device, Tank) and a conversation view, drawn at the screen's full 320x240
+// Four tabs (Tank, Chats, Contacts, Device) and a conversation view, drawn at the screen's full 320x240
 // and driven by the keyboard and trackball. Messages come from the web companion's history
 // (FarscapeWeb) and are sent with MyMesh::webSend, so the web page and the device show the same
 // conversations. Everything here runs on the main loop.
@@ -138,9 +138,12 @@ enum SettingRow : uint8_t {
   kSetRadio, kSetText, kSetBright, kSetKeys, kSetTimeout, kSetWake, kSetPopups, kSetClock, kSetZone, kSetTime,
   kSetBall, kSetTouch, kSetCalib, kSetReset,
 #ifdef SERENITY_PET
+  kSetTank,
+#endif
+  kSettingRows,
+#ifdef SERENITY_PET
   kPetOn, kPetFeed, kPetClean, kPetColour, kPetHosting, kPetPeer, kPetTravel, kPetReturn, kPetBreed, kPetHatch,
 #endif
-  kSettingRows
 };
 constexpr int kSettingRowH = 22;
 constexpr int kSettingVisible = (H - kHeaderH - 2 - kFooterH) / kSettingRowH;
@@ -176,7 +179,7 @@ constexpr int kBigTypeCount = sizeof(kBigTypes) / sizeof(kBigTypes[0]);
 
 enum ConvKind : uint8_t { kChannel = 0, kDm = 1, kRoom = 2 };
 enum Screen : uint8_t {
-  kChats = 0, kContacts = 1, kDevice = 2, kTank = 3, kConvo = 4, kPrompt = 5, kCalib = 6, kSettings = 7, kPresets = 8
+  kTank = 0, kChats = 1, kContacts = 2, kDevice = 3, kConvo = 4, kPrompt = 5, kCalib = 6, kSettings = 7, kPresets = 8
 };
 constexpr int kTabs = 4;
 enum PromptFor : uint8_t { kWifiName, kWifiPassword, kCommand, kTimeZone, kDateTime };
@@ -1007,7 +1010,7 @@ struct UITask::State {
       case kSetBall: return kBallNames[opt.ball];
       case kSetTouch: return opt.touch ? (touch.found() ? "On" : "On (not found)") : "Off";
 #ifdef SERENITY_PET
-      case kPetOn: return pet.s.enabled ? pet.life() : "Off";
+      case kSetTank: return pet.s.enabled ? pet.life() : "Off";
       case kPetFeed:
         snprintf(value_buf,sizeof value_buf,"%u%%",pet.s.food);
         return pet.sleeping ? "Sleeping" : value_buf;
@@ -1060,14 +1063,14 @@ struct UITask::State {
   // arrow keys rather than a click or tap.
   void changeSetting(int row, int dir, bool sideways = false) {
 #ifdef SERENITY_PET
+    if (row == kSetTank) { goTab(kTank); return; }
     if (row>=kPetOn && row<=kPetHatch) {
       reset_armed=false;
       if (row==kPetOn) {
         if (pet.phase!=pet.Home || pet.visitor==pet.Present || pet.visitor==pet.Reserved) {
           showToast("Finish the visit first",kWarn); return;
         }
-        pet.s.enabled=!pet.s.enabled;
-        if (!pet.s.enabled) pet.s.hosting=0;
+        pet.s.enabled = true;
       } else if (!pet.s.enabled) {showToast("Enable Aquarium first",kWarn);return;}
       else if (row==kPetFeed) pet.feed();
       else if (row==kPetClean) pet.s.dirt=0;
@@ -1272,7 +1275,7 @@ struct UITask::State {
   // Rows with values: rolling sideways (or < and >) changes them. Elsewhere < goes back.
   static bool hasValue(int row) {
 #ifdef SERENITY_PET
-    if (row >= kPetOn && row <= kPetHatch) return row == kPetPeer || row == kPetColour;
+    if (row == kSetTank) return false;
 #endif
     return row != kSetRadio && row != kSetTime && row != kSetCalib && row != kSetReset;
   }
@@ -1312,7 +1315,7 @@ struct UITask::State {
         "Wake for new messages", "New message pop-ups", "Clock", "Time zone", "Date and time",
         "Trackball speed", "Touch screen", "Calibrate the touch screen", "Reset settings",
 #ifdef SERENITY_PET
-        "Aquarium", "Feed", "Clean", "Fish colour", "Allow visitors", "Destination", "Visit / recall", "Return guest", "Breed", "Retire and hatch",
+        "Open Aquarium",
 #endif
     };
     const int max_top = kSettingRows - kSettingVisible;
@@ -1570,18 +1573,26 @@ struct UITask::State {
   int deviceRowH() const { return deviceActions() > kDeviceActions ? kDeviceRowH - 3 : kDeviceRowH; }
 
   uint32_t tankFedAt = 0;
-  void tankAction(int button) {
+  static int tankRow(int button) {
     static constexpr int actions[] = {kPetFeed, kPetClean, kPetColour, kPetPeer, kPetTravel,
                                       kPetHosting, kPetReturn, kPetBreed, kPetHatch};
+    return actions[button];
+  }
+
+  void tankAction(int button) {
     // Ignore a stale touch if another client switched the tank on or off.
     if (!pet.s.enabled) {
       if (button == 9) changeSetting(kPetOn, 1);
       sel[kTank] = 0;
       return;
     }
+    if (button == 10 || button == 11) {
+      handleTank(button == 10 ? TDeckInput::kUp : TDeckInput::kDown);
+      return;
+    }
     if (button < 0 || button >= 9) return;
     sel[kTank] = button;
-    int row = actions[button];
+    int row = tankRow(button);
     if (row != kPetHatch) hatchArmed = 0;
     if (row == kPetHatch && !pet.canHatch()) {
       showToast("Need an egg and no active visit", kWarn);
@@ -1601,8 +1612,10 @@ struct UITask::State {
     int& index = sel[kTank];
     if (ev == TDeckInput::kLeft || ev == TDeckInput::kRight) switchTab(ev == TDeckInput::kLeft ? -1 : 1);
     else if (ev == TDeckInput::kBackspace) goTab(kChats);
-    else if (ev == TDeckInput::kUp || ev == TDeckInput::kDown)
+    else if (ev == TDeckInput::kUp || ev == TDeckInput::kDown) {
+      hatchArmed = 0;
       index = (index + (ev == TDeckInput::kUp ? 8 : 1)) % 9;
+    }
     else if (ev == TDeckInput::kClick || ev == TDeckInput::kEnter) tankAction(pet.s.enabled ? index : 9);
     else if (pet.s.enabled && ev >= '1' && ev <= '9') tankAction(ev - '1');
   }
@@ -1637,12 +1650,18 @@ struct UITask::State {
     drawText(g, kSmall, 5, 139, line, kText);
     drawText(g, kSmall, 184, 139, "To", kMuted);
     drawClipped(g, kSmall, 203, 139, settingValue(kPetPeer), 112, kAccent);
-    const char* labels[] = {"1 Feed", "2 Clean", "3 Colour", "4 Next contact",
-                            pet.phase == pet.Home ? "5 Visit" : "5 Recall",
-                            pet.s.hosting ? "6 Host: open" : "6 Host: closed",
-                            "7 Return guest", pet.s.pending ? "8 Egg ready" : "8 Breed",
-                            hatchArmed && nowMs-hatchArmed < 8000 ? "9 Confirm" : "9 Hatch"};
-    for (int i=0; i<9; ++i) button(4 + i%3*105, 146 + i/3*31, 102, i, labels[i]);
+    const char* labels[] = {"Feed", "Clean", "Change colour", "Next contact",
+                            pet.phase == pet.Home ? "Visit" : "Recall",
+                            pet.s.hosting ? "Close hosting" : "Allow visitors",
+                            "Return guest", "Breed",
+                            hatchArmed && nowMs-hatchArmed < 8000 ? "Confirm retirement" : "Retire and hatch"};
+    const int index = sel[kTank];
+    snprintf(line, sizeof line, "%d / 9    %s", index+1, labels[index]);
+    button(4, 153, 54, 10, "<");
+    button(64, 153, 192, index, line);
+    button(262, 153, 54, 11, ">");
+    drawClipped(g, kBody, 10, 204, settingValue(tankRow(index)), W-20, kText);
+    drawText(g, kSmall, 10, 229, "Roll to browse   Click to use   Keys 1-9", kMuted);
   }
 
   void handleTab(int ev) {
@@ -1884,7 +1903,7 @@ struct UITask::State {
   void drawTabs(Adafruit_GFX& g) {
     g.fillRect(0, 0, W, kHeaderH, kBar);
     // The open tab in bold, the others small.
-    static const char* const kNames[kTabs] = {"Chats", "Contacts", "Device", "Tank"};
+    static const char* const kNames[kTabs] = {"Tank", "Chats", "Contacts", "Device"};
     const int right = drawStatus(g);
     // Space the tabs out as far as the status on the right allows.
     const int unread = totalUnread();
@@ -2400,6 +2419,7 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
   TDeckBoot::mark(s->touch.found() ? "GT911 detected" : "GT911 pending, will retry");
   s->loadCalibration();
   s->loadSettings();
+  if (pet.s.enabled) s->screen = s->tab = kTank;
   node_prefs->ui_auto_off_delay = s->screenTimeoutMs()/1000;
   node_prefs->ui_font = s->opt.text;
   s->last_input = millis();

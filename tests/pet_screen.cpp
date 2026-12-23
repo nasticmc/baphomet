@@ -12,7 +12,8 @@ struct Screen : DisplayDriver {
   bool paper;
   int pixels = 0;
   uint32_t signature = 0;
-  std::string text;
+  std::string text, lastLine;
+  int lastY = 0;
   Screen(int w, int h, bool eink) : DisplayDriver(w,h), paper(eink) {}
   bool isEink() override { return paper; }
   bool isOn() override { return true; }
@@ -24,9 +25,10 @@ struct Screen : DisplayDriver {
   void setTextSize(int) override {}
   void setColor(ColorVal) override {}
   void setCursor(int x, int y) override {
+    lastY = y;
     assert(x >= 0 && y >= 0 && x < width() && y < height());
   }
-  void print(const char* value) override { text += value; }
+  void print(const char* value) override { text += value; lastLine = value; }
   uint16_t getTextWidth(const char* value) override { return strlen(value)*6; }
   const uint8_t* mainSprite = nullptr;
   void drawXbm(int x, int y, const uint8_t* bits, int w, int h) override {
@@ -49,14 +51,29 @@ int main() {
   PetMenu menu;
   BaseChatMesh mesh;
   menu.toggle();
-  assert(menu.active && menu.render(m5, mesh) == 15000);
+  assert(menu.active && menu.render(m5, mesh) == 2000);
   assert(m5.text.find("Enable pet") != std::string::npos);
   auto press = [&](int event) { menu.input(event, mesh, "Local"); };
   press(BUTTON_EVENT_LONG_PRESS);
   assert(pet.s.enabled);
   pet.s.id = 7;
   pet.s.age = 360;
-  press(BUTTON_EVENT_CLICK);
+  const char* options[] = {"Feed","Clean","Change colour","Allow visitors","Next destination",
+                           "Visit","Return guest","Breed","Retire and hatch","Back to tank"};
+  for (auto action : options) {
+    for (auto screen : {&m5, &oled}) {
+      screen->clear();
+      assert(menu.render(*screen,mesh) == (screen->paper ? 4000 : 250));
+      assert(screen->pixels > 50 && screen->lastLine == action);
+      assert(screen->lastY > screen->height()*3/4);
+      assert(screen->text.find("Disable") == std::string::npos);
+    }
+    press(BUTTON_EVENT_CLICK);
+  }
+  press(BUTTON_EVENT_DOUBLE_CLICK);
+  press(BUTTON_EVENT_LONG_PRESS);
+  assert(!menu.active && pet.s.enabled);
+  menu.toggle();
   press(BUTTON_EVENT_LONG_PRESS);
   assert(pet.s.food == 95);
   for (int i = 0; i < 4; ++i) press(BUTTON_EVENT_CLICK);
@@ -71,6 +88,12 @@ int main() {
   press(BUTTON_EVENT_TRIPLE_CLICK);
   assert(!menu.active);
   pet.phase = pet.Home;
+  pet.s.enabled = false;
+  menu.toggle();
+  pet.s.enabled = true;  // enabled remotely while the enable prompt was visible
+  press(BUTTON_EVENT_LONG_PRESS);
+  assert(pet.s.enabled);
+  menu.toggle();
   auto checkStage = [&](unsigned age, const uint8_t* expected) {
     pet.s.age = age;
     m5.clear();

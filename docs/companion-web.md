@@ -229,10 +229,10 @@ The timestamps are milliseconds since startup. Once the main loop runs, the firm
 
 The T-Deck build lets you chat on the T-Deck itself, with its touch screen, keyboard and trackball, without a phone or browser. It uses the same message history, contacts and channels as the web page, which works alongside it: a message sent from either shows up on both.
 
-The screen has four tabs along the top, **Chats**, **Contacts**, **Device** and **Tank**, with the clock, battery and Wi-Fi state on the right. It starts on Chats.
+The four tabs are **Tank**, **Chats**, **Contacts** and **Device**, with the clock, battery and Wi-Fi state on the right. The radio starts on Tank when the pet is enabled and Chats otherwise.
 
-- **Tank** opens the live [Aquarium](aquarium.md#radio-controls). Tap a numbered action or press its number key. Roll up or down to select an action, then click or press Enter. Backspace returns to Chats.
-- **Device → Settings → Aquarium** controls care, colours, visitors, breeding and travel. Choose a saved chat contact as the destination.
+- **Tank** opens the live [Aquarium](aquarium.md#radio-controls). Tap the arrows beneath the fish or roll up and down to browse actions. Tap the centre, click or press Enter to select. Keys 1–9 run actions directly. Backspace returns to Chats.
+- **Device → Settings → Open Aquarium** also opens Tank. To switch the pet off, use **Aquarium → Disable pet** in the web companion.
 - **Quick settings:** hold the trackball down for half a second on any screen, or tap the clock and battery at the top right, for screen brightness, the keyboard light, Aquarium, turning the screen off and the rest of Settings. Roll to choose, roll sideways (or tap **-** and **+**) to change, and hold the trackball again, press Backspace or tap outside to close. A short click acts when the trackball is let go.
 - Elsewhere, tap a tab to go to it and tap anything in a list to open it, or roll the trackball left or right to change tab (one tab a roll), up or down to move through a list, and press it (or Enter) to open what's selected.
 - **Chats** lists every channel and each direct conversation or room server in the history, newest first, with the last message and an unread count. The Chats tab shows the total unread.

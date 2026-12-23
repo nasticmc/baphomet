@@ -139,10 +139,10 @@ struct AdvertPath {
 
 class HomeScreen : public UIScreen {
   enum HomePage {
-    FIRST,
 #ifdef SERENITY_PET
     AQUARIUM,
 #endif
+    FIRST,
     HISTORY,
     RECENT,
     RADIO,
@@ -281,6 +281,9 @@ public:
      : _task(task), _rtc(rtc), _sensors(sensors), _node_prefs(node_prefs), _page(0),
        _shutdown_init(false), sensors_lpp(200)
   {
+#ifdef SERENITY_PET
+    showAquarium(pet.s.enabled);
+#endif
     memset(recent, 0, sizeof(recent));
     recent_next_idx = 0;
   }
@@ -1383,6 +1386,8 @@ void UITask::loop() {
     } else if (ev == BUTTON_EVENT_LONG_PRESS &&
                (_sleeping || (curr == home && static_cast<HomeScreen*>(home)->showingAquarium()))) {
       checkDisplayOn(0);
+      static_cast<HomeScreen*>(home)->showAquarium(true);
+      gotoHomeScreen();
       aquarium.toggle();
       ev = BUTTON_EVENT_NONE;
     }
