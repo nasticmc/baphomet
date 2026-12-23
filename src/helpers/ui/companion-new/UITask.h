@@ -69,6 +69,9 @@ class UITask : public AbstractUITask {
   bool _sleeping = false;
   bool _inverted = false;
   uint32_t _clockMinute = 0;
+#ifdef SERENITY_PET
+  uint32_t _idleTankFrame = UINT32_MAX;
+#endif
   void renderSleepClock();
   unsigned long _next_refresh, _auto_off;
   NodePrefs* _node_prefs;

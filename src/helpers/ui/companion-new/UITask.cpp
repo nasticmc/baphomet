@@ -336,7 +336,6 @@ public:
   int render(DisplayDriver& display) override {
 #ifdef SERENITY_PET
     if (showingAquarium()) {
-      const int step = _node_prefs->ui_clock_step ? _node_prefs->ui_clock_step : 1;
       if (!pet.s.enabled) {
         int mid = display.width() / 2, y = display.height() / 2;
         display.setTextSize(1);
@@ -355,7 +354,7 @@ public:
           snprintf(clock, sizeof(clock), "%02u:%02u", local / 3600 % 24, local / 60 % 60);
         drawPet(display, clock, _task->getMsgCount());
       }
-      return display.isEink() ? step * 60000 : 250;
+      return pet.s.enabled ? tankInterval(display.isEink(), false) : 2000;
     }
 #endif
     display.setColor(UIColor::title_bkg);
@@ -1262,11 +1261,15 @@ void UITask::renderSleepClock() {
   const bool paper = _display->isEink();
   const int step = paper && _node_prefs->ui_clock_step ? _node_prefs->ui_clock_step : 1;
   const uint32_t minute = local / 60 / step * step;
-  if (_sleeping && minute == _clockMinute
 #ifdef SERENITY_PET
-        && (paper || !pet.s.enabled)
+  // Check the clock each second, but touch the panel only when a frame is due.
+  // An independent uptime counter also animates radios without a valid RTC.
+  const uint32_t frame = pet.s.enabled ? millis() / tankInterval(paper, true, step) : UINT32_MAX;
+  if (_sleeping && minute == _clockMinute && frame == _idleTankFrame) return;
+  _idleTankFrame = frame;
+#else
+  if (_sleeping && minute == _clockMinute) return;
 #endif
-       ) return;
   _sleeping = true;
   _clockMinute = minute;
   auto preview = static_cast<MsgPreviewScreen*>(msg_preview);
@@ -1291,7 +1294,7 @@ void UITask::renderSleepClock() {
   const int unread = preview->unreadCount();
 #endif
 #ifdef SERENITY_PET
-  if (pet.s.enabled) drawPet(*_display,time,unread);
+  if (pet.s.enabled) drawPet(*_display, time, unread, true, step);
   else
 #endif
   screen::drawClock(*_display, layout, paper, dx, dy, time, dashboard, pct, wifi, unread);

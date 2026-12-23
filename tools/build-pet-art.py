@@ -48,11 +48,24 @@ fish = '''<path d="M19 21Q23 14 16 6Q34 6 41 17M20 36L16 47Q34 49 42 37"/>
 <path fill="none" stroke-width="1.5" d="M45 19Q39 28 45 37M54 32Q57 34 60 30M6 23L11 27M6 33L11 29M24 10L28 14M23 45L27 41"/>
 '''
 eye = '<circle cx="51" cy="25" r="4" fill="black"/><circle cx="52" cy="24" r="1.6" stroke="none"/>'
-sprite('adult', fish+eye)
-sprite('asleep', fish+'<path d="M48 25Q51 29 54 25"/>')
-sprite('young', fish+eye, 40, 35)
-sprite('fry', fish+eye, 32, 28)
-sprite('visitor', '<g transform="translate(64 0) scale(-1 1)">'+fish+eye+'</g>', 40, 35)
+# Tuck the tail and lift the pectoral fin on the second stroke.
+stroke = fish.replace('M16 24Q6 15 2 17L5 28L2 39Q7 41 16 32Z',
+                      'M16 24Q11 19 5 21L8 28L5 35Q11 36 16 32Z').replace(
+                      'M40 31Q32 25 27 32Q34 40 40 31Z', 'M40 31Q37 22 29 25Q30 33 40 31Z')
+closed = '<path d="M48 25Q51 29 54 25"/>'
+
+
+def mirror(art):
+    return '<g transform="translate(64 0) scale(-1 1)">'+art+'</g>'
+
+
+for name, w, h in [('adult', 64, 56), ('young', 40, 35), ('fry', 32, 28)]:
+    sprite(name, fish+eye, w, h)
+    sprite(name+'Stroke', stroke+eye, w, h)
+    sprite(name+'Left', mirror(fish+eye), w, h)
+    sprite(name+'LeftStroke', mirror(stroke+eye), w, h)
+sprite('asleep', fish+closed)
+sprite('blinkLeft', mirror(fish+closed))
 sprite('weed', '''<g stroke-width="4" fill="none">
 <path d="M30 54Q45 43 27 26Q18 20 30 4M30 54Q4 42 11 22Q26 28 26 50M36 51Q60 39 55 15Q39 23 36 51"/>
 <path d="M6 54Q11 50 19 53M45 54L58 51"/></g>''',24,21)

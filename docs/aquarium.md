@@ -36,12 +36,26 @@ Open Aquarium directly even when the idle clock is off. On companion displays wi
 
 The animated tank uses the same pet as the web page. The radio switches to its usual idle display after the configured timeout.
 
-### E-paper displays
+### Display motion
 
+| Display | Open Aquarium | Idle tank |
+| --- | --- | --- |
+| ThinkNode M5 | The egg rocks, bubbles rise, and fish turn, blink and change their tail position. Visitors face the resident. | The same scene moves more slowly. |
+| Heltec E213, E290 and Wireless Paper | Compact swimming fish, moving bubbles and a rocking egg. | Slower steps on the same layout. |
+| OLED and compact LCD | Four frames per second. Food is the left meter, happiness the right. Colour drivers show inherited colours. | Same motion while the clock is visible. |
+| T-Deck and T-Deck Plus | The interactive Tank has its own controls and animations. | The compact animation scales up to the colour screen. |
 
-The M5 draws a spotted egg that starts cracking after two minutes and opens further at four. The fish grows through three sizes and closes its eye when asleep. The large e-paper scene refreshes at the clock interval to reduce flashing. Small screens use a compact shell and fish.
+These simulations use the firmware renderer. The M5 preview speeds up motion and shows only the tank area. Both previews compress growth and visiting into a few seconds.
 
-![Egg cracks, spare egg, fry, young fish, adult and sleeping fish](./_assets/aquarium_sprites.png)
+![Accelerated M5 tank animation](./_assets/aquarium_m5.gif)
+
+![Compact colour screen with care meters](./_assets/aquarium_compact.gif)
+
+The M5 egg starts cracking after two minutes and opens further at four. The fish hatches after five minutes, grows through three sizes and closes its eye when asleep.
+
+E-paper advances about every four seconds on the open page and every 30 seconds during sleep or idle display. An idle clock interval above one minute also slows the idle animation to that interval. Incoming messages, clock changes and full refreshes can cause extra redraws. Motion uses uptime even before the clock syncs.
+
+More frequent updates use more power and may leave faint outlines. In **Settings → Display**, use **Partial updates per full refresh** to set how often the panel clears. Zero disables periodic clearing. On the M5, double-press button 2 for a manual refresh. For minimum idle activity select **Turn screen off**.
 
 ## Raising another generation
 

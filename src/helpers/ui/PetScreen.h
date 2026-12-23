@@ -5,35 +5,55 @@
 #include "DisplayDriver.h"
 #include "PetArt.h"
 
-// Keep the paper scene stable between clock refreshes. All sprite widths are byte aligned.
-inline void drawPaperTank(DisplayDriver& d) {
+// E-paper moves in discrete steps. Preserve longer user-selected idle clock intervals.
+inline uint32_t tankInterval(bool paper, bool idle, unsigned clockStep = 1) {
+  if (!paper) return 250;
+  if (idle && clockStep > 1) return clockStep * 60000UL;
+  return idle || pet.sleeping ? 30000 : 4000;
+}
+
+inline void drawPaperTank(DisplayDriver& d, unsigned frame) {
   using namespace pet_art;
   const int w = d.width(), h = d.height();
   const int floor = h - 43;
   const int cx = w / 2, cy = (16 + floor) / 2;
   const bool guest = pet.visitor == pet.Present;
   const bool pair = pet.visible() && guest;
+  const int wave[] = {0, 1, 2, 1, 0, -1, -2, -1};
+  const int phase = frame % 8, bob = wave[phase];
+  const bool left = phase >= 2 && phase < 6;
+  const bool stroke = phase & 1;
   d.fillRect(3, floor, w - 6, 2);
   d.drawXbm(3, floor - 21, weed, 24, 21);
   d.drawXbm(w - 27, floor - 21, weed, 24, 21);
-  d.drawXbm(12, 22, bubble, 8, 7);
-  d.drawXbm(w - 25, 31, bubble, 8, 7);
-  d.drawXbm(w - 17, 18, bubble, 8, 7);
+  d.drawXbm(10 + bob, 41 - 3 * phase, bubble, 8, 7);
+  d.drawXbm(w - 18 - bob, 40 - 3 * ((phase+3)%8), bubble, 8, 7);
   if (pet.visible()) {
-    const int x = pair ? cx - 24 : cx;
+    // Leave a separate lane on the right for a visitor, and clear the nest below.
+    const int x = pair ? cx - 23 + bob : cx + (pet.sleeping ? 0 : bob * 4);
+    const int y = cy + (stroke ? -1 : 1) - (pet.s.pending ? 3 : 0);
     if (pet.s.age < 5) {
       const auto* shell = pet.s.age >= 4 ? egg2 : pet.s.age >= 2 ? egg1 : egg0;
-      if (pair || floor < 72) d.drawXbm(x - 16, cy - 14, eggSmall, 32, 28);
-      else d.drawXbm(cx - 32, floor - 56, shell, 64, 56);
+      if (pair || floor < 72) d.drawXbm(x - 16, y - 14, eggSmall, 32, 28);
+      else d.drawXbm(cx - 32 + bob, floor - 56, shell, 64, 56);
     } else if (!pair && pet.stage() >= 2 && floor >= 72) {
-      d.drawXbm(cx - 32, cy - 28, pet.sleeping ? asleep : adult, 64, 56);
+      const auto* pose = pet.sleeping ? asleep : frame % 16 == 4 ? blinkLeft
+                         : left ? (stroke ? adultLeftStroke : adultLeft)
+                                : (stroke ? adultStroke : adult);
+      d.drawXbm(x - 32, y - 28, pose, 64, 56);
     } else if (pet.stage() == 0) {
-      d.drawXbm(x - 16, cy - 14, fry, 32, 28);
+      const auto* pose = left && !pair ? (stroke ? fryLeftStroke : fryLeft) : (stroke ? fryStroke : fry);
+      d.drawXbm(x - 16, y - 14, pose, 32, 28);
     } else {
-      d.drawXbm(x - 20, cy - 18, young, 40, 35);
+      const auto* pose = left && !pair ? (stroke ? youngLeftStroke : youngLeft) : (stroke ? youngStroke : young);
+      d.drawXbm(x - 20, y - 18, pose, 40, 35);
     }
   }
-  if (guest) d.drawXbm(cx + (pair ? 24 : 0) - 20, cy - 18, visitor, 40, 35);
+  if (guest) {
+    const int x = pair ? cx + 23 - bob : cx - bob*5;
+    const auto* pose = pair || !left ? (stroke ? youngLeft : youngLeftStroke) : (stroke ? young : youngStroke);
+    d.drawXbm(x - 20, cy - 20 + bob, pose, 40, 35);
+  }
   if (pet.s.pending) d.drawXbm(w - 43, floor - 14, eggTiny, 16, 14);
   for (int i = 0; i < pet.s.dirt; ++i) d.fillRect(27 + i * 4, floor - 4, 2, 2);
   char stats[32];
@@ -61,7 +81,7 @@ inline void drawShell(DisplayDriver& d, int x, int y, int z, unsigned age) {
   }
 }
 
-inline void drawPet(DisplayDriver& d, const char* clock, int unread) {
+inline void drawPet(DisplayDriver& d, const char* clock, int unread, bool idle = false, unsigned step = 1) {
   int w = d.width(), h = d.height(), z = w >= 240 && h >= 120 ? 2 : 1;
   d.setTextSize(z);
   d.setColor(UIColor::primary_txt);
@@ -69,16 +89,42 @@ inline void drawPet(DisplayDriver& d, const char* clock, int unread) {
   char count[24];
   snprintf(count, sizeof count, "%d new", unread);
   if (unread >= 0) d.drawTextRightAlign(w - 3, 2, count);
+  unsigned frame = millis() / tankInterval(d.isEink(), idle, step);
   if (d.isEink() && w >= 112 && h >= 112) {
-    drawPaperTank(d);
+    drawPaperTank(d, frame);
     return;
   }
-  unsigned frame = millis() / 250;
+  const bool paper = d.isEink();
+  const bool guest = pet.visitor == pet.Present;
+  const bool pair = guest && pet.visible();
+  const int sway = (int)(frame % 4) - 2;
+  // Small displays keep the centre clear for fish and show two live care meters.
+  if (w >= 112 && h >= 58) {
+    const int meter = 12*z;
+    for (int i=0; i<2; ++i) {
+      int x = w/2 + (i ? 2*z : -meter-2*z);
+      int level = i ? pet.s.happy : pet.s.food;
+#ifdef PET_COLOR
+      d.setColor(i ? 0x5fda : 0xfd46);
+#endif
+      d.drawRect(x, 4*z, meter, 5*z);
+      int filled = (meter-2)*level/100;
+      if (filled) d.fillRect(x+1, 4*z+1, filled, 5*z-2);
+    }
+#ifdef PET_COLOR
+    d.setColor(0x76df);
+#endif
+    for (int i=0; i<3; ++i) {
+      int y = h - 18*z - (frame*(paper ? 5 : 2) + 9*i) % (h-31*z);
+      d.drawRect((i ? w-(5+i*4)*z : 5*z) + sway, y, 3*z, 3*z);
+    }
+    d.setColor(UIColor::primary_txt);
+  }
   auto fish = [&](int y, unsigned stage, unsigned colour, bool visitor) {
     int scale = z * (stage >= 2 ? 2 : 1);
-    int range = w - 16 * scale;
+    int range = w - 16 * scale - (pet.s.pending ? 21*z : 0);
     if (range <= 0) return;
-    int t = ((visitor ? frame + 31 : frame) * 2 * z) % (range * 2);
+    int t = ((visitor ? frame + 31 : frame) * (paper ? 9 : 2) * z) % (range * 2);
     bool left = t > range;
     int x = (left ? range * 2 - t : t) + scale;
     if (!visitor && pet.sleeping) {
@@ -107,20 +153,18 @@ inline void drawPet(DisplayDriver& d, const char* clock, int unread) {
         d.fillRect(x + (left ? 12 - i : i) * scale, y + (j - 3) * scale, scale, scale);
       }
   };
-  bool guest = pet.visitor == pet.Present;
   if (pet.visible()) {
     if (pet.s.age < 5)
-      drawShell(d, w / 2, guest ? h / 3 : h / 2, z, pet.s.age);
+      drawShell(d, w / 2 + sway, pair ? h / 3 : h / 2, z, pet.s.age);
     else
-      fish(guest ? h / 3 : h / 2, pet.stage(), pet.body(), false);
+      fish(pair ? h / 3 : h / 2, pet.stage(), pet.body(), false);
   }
-  if (guest) fish(2 * h / 3, pet.guestStage, pet.guestTraits.body, true);
+  if (guest) fish(pair ? 2 * h / 3 : h / 2, pet.guestStage, pet.guestTraits.body, true);
   d.setColor(UIColor::primary_txt);
   if (pet.s.pending) drawShell(d, w - 11 * z, h / 2, z, 0);
   for (int i = 0; i < pet.s.dirt; i++) d.fillRect(4 + i * 5 * z, h - 13 * z, 2 * z, 2 * z);
-  d.drawTextCentered(w / 2, h - 9 * z,
-                     pet.sleeping                 ? "Sleeping"
-                     : pet.phase == pet.Home      ? pet.life()
-                     : pet.phase == pet.Uncertain ? "Retry recall"
-                                                  : pet.result);
+  const char* label = pet.phase == pet.Uncertain ? "Retry recall" : pet.phase != pet.Home ? pet.result
+                      : pet.sleeping ? "Sleeping" : pet.life();
+  if (d.getTextWidth(label) > w - 6) d.drawTextEllipsized(3, h - 10*z, w - 6, label);
+  else d.drawTextCentered(w/2, h - 10*z, label);
 }

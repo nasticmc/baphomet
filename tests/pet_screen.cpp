@@ -11,13 +11,14 @@ ColorVal UIColor::primary_txt = 1, UIColor::window_bkg = 0;
 struct Screen : DisplayDriver {
   bool paper;
   int pixels = 0;
+  uint32_t signature = 0;
   std::string text;
   Screen(int w, int h, bool eink) : DisplayDriver(w,h), paper(eink) {}
   bool isEink() override { return paper; }
   bool isOn() override { return true; }
   void turnOn() override {}
   void turnOff() override {}
-  void clear() override { pixels = 0; text.clear(); }
+  void clear() override { pixels = 0; signature = 0; text.clear(); }
   void startFrame(ColorVal) override { clear(); }
   void endFrame() override {}
   void setTextSize(int) override {}
@@ -30,11 +31,13 @@ struct Screen : DisplayDriver {
   const uint8_t* mainSprite = nullptr;
   void drawXbm(int x, int y, const uint8_t* bits, int w, int h) override {
     assert(x >= 0 && y >= 0 && x+w <= width() && y+h <= height() && w % 8 == 0);
+    signature = signature*31 + x + y*width();
     if (w >= 32) mainSprite = bits;
     for (int i = 0; i < w*h/8; ++i) pixels += __builtin_popcount(bits[i]);
   }
   void drawRect(int x, int y, int w, int h) override {
     assert(x >= 0 && y >= 0 && x+w <= width() && y+h <= height());
+    signature = signature*31 + x + y*width() + w*h;
     pixels += w*h;
   }
   void fillRect(int x, int y, int w, int h) override { drawRect(x,y,w,h); }
@@ -75,6 +78,7 @@ int main() {
     drawPet(m5, "07:30", 3);
     assert(m5.mainSprite == expected && m5.pixels > 300);
   };
+  g_mock_millis = 0;
   checkStage(0, pet_art::egg0);
   checkStage(2, pet_art::egg1);
   checkStage(4, pet_art::egg2);
@@ -84,11 +88,38 @@ int main() {
   pet.sleeping = true;
   checkStage(360, pet_art::asleep);
   pet.sleeping = false;
+  assert(tankInterval(true, false) == 4000 && tankInterval(false, true) == 250);
+  assert(tankInterval(true, true) == 30000 && tankInterval(true, true, 5) == 300000);
+  Screen e213(125,61,true), e290(148,64,true);
+  for (auto d : {&m5, &e213, &e290, &oled, &deck}) {
+    auto signature = [&](unsigned ms, bool idle) {
+      g_mock_millis = ms;
+      d->clear();
+      drawPet(*d, "07:30", 3, idle);
+      return d->signature;
+    };
+    for (bool idle : {false,true}) {
+      const auto interval = tankInterval(d->paper, idle);
+      for (unsigned age : {0, 2, 4, 5, 60, 360, 4320}) {
+        pet.s.age = age;
+        auto first = signature(0, idle);
+        assert(signature(interval-1, idle) == first);
+        assert(signature(interval, idle) != first);
+        for (unsigned i=2; i<32; ++i) signature(i*interval, idle);
+      }
+    }
+  }
+  g_mock_millis = 4000;
+  checkStage(360, pet_art::adultStroke);
+  g_mock_millis = 8000;
+  checkStage(360, pet_art::adultLeft);
+  g_mock_millis = 16000;
+  checkStage(360, pet_art::blinkLeft);
   pet.visitor = pet.Present;
   pet.guestStage = 2;
   pet.s.dirt = 5;
   pet.s.pending = 1;
-  for (auto d : {&m5,&oled,&deck}) {
+  for (auto d : {&m5,&oled,&deck,&e213,&e290}) {
     for (unsigned i = 0; i < 600; ++i) {
       g_mock_millis = i*250;
       d->clear();
