@@ -478,6 +478,24 @@ class Handler(BaseHTTPRequestHandler):
                     radio.update(values)
                     dev["cfg"] += 1
                 return self.send(200, {"ok": True})
+            if not post and op == "diagnostics":
+                tick = int(time.monotonic()) % 86400
+                learned = sum(c["direct"] for c in CONTACTS)
+                data = dict(boot=dev["boot"], uptime=tick, rx=100+tick//2, tx=20+tick//7, errors=3,
+                            failed=1, rxDirect=28, rxFlood=72+tick//2, txDirect=17, txFlood=3+tick//7,
+                            dupDirect=2, dupFlood=31, rxMs=65157, txMs=3121, budget=1795000,
+                            budgetMax=1800000, queued=0, free=16, offline=2, offlineMax=16, flags=0, cad=1,
+                            noise=-108, heap=97000, minHeap=68000, mv=3936, app=0, wifi=-63,
+                            build=BUILD, version=SERENITY, mesh=MESHCORE, saved=len(CONTACTS),
+                            capacity=MAX_CONTACTS, repeaters=sum(c["type"] == 2 for c in CONTACTS),
+                            local=learned//2, routed=learned-learned//2, unknown=len(CONTACTS)-learned,
+                            recent=sum(c["heard"] > time.time()-86400 for c in CONTACTS), clock=1,
+                            incoming=24, channels=8, pending=1, delivered=11, unconfirmed=1, sendFailed=0,
+                            events=[[1,0,4,2,97,-91,6.25],[8,1,3,-1,6,0,0],[9,0,2,-1,36,-115,-7.5],
+                                    [27,0,5,0,54,-80,9],[74,2,8,3,46,0,0]])
+                data.update({k: dev["radio"][k] for k in ("freq","bw","sf","cr","hash","repeat")})
+                data["power"] = dev["radio"]["tx"]
+                return self.send(200, data)
             if op == "pet":
                 p = dev.setdefault("pet", dict(enabled=0,host=0,food=60,happy=75,dirt=1,age=15,colour=0,
                     stage="Fry",status="Home",sleep=0,phase=0,guest=0,guestColour=4,returning=0,events=8,generation=1,pending=0,canHatch=0,canBreed=0))

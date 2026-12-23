@@ -153,6 +153,7 @@ The device can keep its **Baphomet-XXXX** network up all the time, alongside you
 - **Find messages** searches the open conversation by message text and sender. Clear the field to restore the full chat.
 - **Aquarium** opens the [pet controls](aquarium.md) for the radio. All connected browsers share the same pet.
 - **Contacts** lists everything the radio knows, including repeaters and sensors. **Message** opens a direct conversation with a companion or room server, and **⋯** (or holding the row) opens the same menu as in Chats.
+- **Diagnostics** shows live [mesh and radio statistics](#mesh-diagnostics) and a copyable troubleshooting report.
 - **Settings** groups controls under Device, Messaging, Connections and Maintenance. Choose a section in the sidebar, or use **Jump to…** on narrow screens. The page has the device name, adverts, Wi-Fi (and keeping the device's own network on), the shared time zone, contacts, the web password, firmware updates (use `firmware.bin`, not the merged file) and restart.
 - **Settings → Radio** lets you set up a node from a browser. Pick a regional preset or enter the frequency in MHz, bandwidth in kHz, spreading factor, coding rate and path hash size. Presets use the same list as the T-Deck. They retain your TX power and client repeat choice, and keep the saved path hash size if the preset omits it. Check your local mesh settings, antenna band and legal power limit. On amplified boards, including the Heltec V4, output can exceed the TX power setting.
     - Press **Save radio** and confirm to apply the settings immediately. Wi-Fi stays available if the new settings leave you unable to hear your mesh. **Discard edits** restores the latest saved values before you apply changes.
@@ -174,6 +175,22 @@ Open **Details** on a message for its timestamps and available signal and hop in
 In a saved companion’s chat, open **⋯ → Auto-reply**. Choose **Reply once** for the next direct message or **Always on (AFK)** for every direct message from that person. For an AFK message to all saved companions, use **Settings → Auto-reply → Set AFK message**. Only one rule can be active on the radio at a time.
 
 The radio replies even when the browser is closed. Always-on replies survive a restart. One-time replies clear on restart. Review the active message and audience in **Settings → Auto-reply**, where you can turn it off. The radio reserves seven bytes for the `[Auto] ` prefix and ignores incoming messages with that prefix to prevent loops. Channels, room servers and repeaters never trigger replies.
+
+### Mesh diagnostics
+
+Open **📊 Diagnostics** to check the radio without transmitting a test packet. The tab refreshes every five seconds while visible. **Refresh** requests an immediate snapshot. A failed refresh leaves the previous reading visible with a warning. **Copy report** copies the snapshot as plain text, including board and firmware versions, without names, messages, keys or Wi-Fi credentials.
+
+![Diagnostics tab with simulated traffic](./_assets/companion_web_diagnostics.png)
+
+- **Packet activity** plots receive and transmit rates from successive samples. The browser keeps 36 intervals, about three minutes. A reboot, falling counters or a gap over 15 seconds starts a new graph.
+- **Recent packets** lists the last 16 parsed receptions, completed transmissions and transmit failures. The radio keeps metadata in RAM and clears it on reboot. A flood count is the number of recorded path entries. A direct packet carries a route that can change along the way, so it has no distance estimate here. Scroll sideways on small screens for the signal columns.
+- **Signal** describes the final hop. RSSI measures received power in dBm. SNR measures signal relative to noise in dB. LoRa can decode negative SNR. Compare several samples and the noise floor before changing an antenna or radio settings. A dash indicates an unavailable value.
+- **Radio totals** count packets, including traffic outside your chats. RX read errors cover frames the radio detected but could not read. They cannot measure packets missed entirely. Duplicate counts reflect mesh duplicate detection. Repeated copies are common on a flood.
+- **Airtime and buffers** help diagnose delays. A growing queue with little remaining TX budget can mean the radio is waiting to send. The budget is the dispatcher’s last recorded value, updated when it checks a send or completes one. The offline queue holds frames for a companion app. Dispatcher flags can describe past events even after recovery.
+- **Saved routes** summarizes paths to contacts. A zero-hop path means no repeater is recorded. No learned path means the radio may need to flood. Advert timestamps depend on node clocks and do not prove current reachability.
+- **Chat history** uses the radio’s retained messages, which can span reboots. The confirmed share counts delivered direct messages among those marked delivered, unconfirmed or failed. A missing acknowledgement does not prove a message was lost.
+
+The read-only request `GET /api/farscape?op=diagnostics` uses the web panel’s existing access controls. Set a web password before joining a shared network. The event fields in order are age in seconds, direction (0 RX, 1 TX, 2 failed TX), payload type, flood path count (−1 for direct), packet bytes, RSSI and SNR. Signal values apply only to RX.
 
 ### Health, backup and recovery
 

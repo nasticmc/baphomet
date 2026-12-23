@@ -146,6 +146,55 @@ class CompanionBrowserTests(unittest.TestCase):
                 self.assertEqual(self.mock.dev["reads"]["d"][key[:16]], msg["seq"])
                 page.close()
 
+    def test_diagnostics(self):
+        for touch in (False, True):
+            with self.subTest(touch=touch):
+                page = self.browser.new_page(has_touch=touch, is_mobile=touch,
+                    viewport={"width": 375 if touch else 1200, "height": 780})
+                self.addCleanup(page.close)
+                page.set_default_timeout(6500)
+                errors, calls = [], []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.route("https://**/*", lambda route: route.abort())
+                def respond(route):
+                    calls.append(route.request.method)
+                    if len(calls) == 3:
+                        route.fulfill(status=503, json={"error": "Radio busy"})
+                        return
+                    snapshot = route.fetch().json()
+                    snapshot.update(boot=1, uptime=100, rx=100, tx=50)
+                    if len(calls) == 2:
+                        snapshot.update(uptime=105, rx=102, tx=51)
+                    if len(calls) == 4:
+                        snapshot.update(boot=2, uptime=1, rx=0, tx=0, events=[], flags=3, noise=0)
+                    route.fulfill(json=snapshot)
+                page.route("**/api/farscape?op=diagnostics", respond)
+                click = page.tap if touch else page.click
+                page.goto(self.base + "/")
+                page.wait_for_selector('.conv[data-key="c:0"]')
+                self.assertFalse(calls)
+                click("#tabDiagnostics")
+                page.wait_for_selector("#diagLog td")
+                self.assertIn("-7.5 dB", page.inner_text("#diagLog"))
+                self.assertIn("Direct", page.inner_text("#diagLog"))
+                self.assertTrue(page.is_hidden("#chats"))
+                self.assertEqual(page.locator("header").evaluate("h=>h.scrollWidth<=h.clientWidth"), True)
+                click("#diagRefresh")
+                page.get_by_text("24.0 RX/min", exact=False).wait_for()
+                click("#diagRefresh")
+                page.get_by_text("Refresh failed", exact=False).wait_for()
+                self.assertIn("-91 dBm", page.inner_text("#diagSummary"))
+                click("#diagRefresh")
+                page.get_by_text("No mesh packets", exact=False).wait_for()
+                self.assertIn("Packet pool", page.inner_text("#diagWarnings"))
+                self.assertIn("Collecting", page.inner_text("#diagRate"))
+                self.assertNotIn("NaN", page.inner_text("#diagData"))
+                click("#tabChats")
+                self.assertTrue(page.is_hidden("#diagnostics"))
+                self.assertEqual(calls, ["GET"]*4)
+                self.assertFalse(errors)
+                page.close()
+
     def test_aquarium_controls(self):
         for touch in (False, True):
             with self.subTest(touch=touch):

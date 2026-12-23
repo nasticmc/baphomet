@@ -293,6 +293,10 @@ uint8_t MyMesh::getExtraAckTransmitCount() const {
 }
 
 void MyMesh::logRxRaw(float snr, float rssi, const uint8_t raw[], int len) {
+#ifdef FARSCAPE_WEB
+  // Dispatcher calls logRx for this frame immediately after a successful parse.
+  diagnostics.lastRssi = rssi;
+#endif
   if (_serial->isConnected() && len + 3 <= MAX_FRAME_SIZE) {
     int i = 0;
     out_frame[i++] = PUSH_CODE_LOG_RX_DATA;
@@ -513,13 +517,27 @@ bool MyMesh::allowPacketForward(const mesh::Packet* packet) {
   return _prefs.isRepeatEn();
 }
 
-#if defined(FARSCAPE_WEB) && defined(FARSCAPE_MQTT_BRIDGE)
+#ifdef FARSCAPE_WEB
 void MyMesh::logRx(mesh::Packet* packet, int len, float score) {
+  diagnostics.record(esp_timer_get_time()/1000000, MeshDiagnostics::RX, packet->getPayloadType(),
+                     packet->isRouteFlood() ? packet->getPathHashCount() : -1,
+                     len, diagnostics.lastRssi, packet->getSNR()*4);
+#ifdef FARSCAPE_MQTT_BRIDGE
   if (bridge.config().source == MQTTBridgeConfig::kSourceHeard) bridge.sendPacket(packet);
+#endif
 }
 
 void MyMesh::logTx(mesh::Packet* packet, int len) {
-  bridge.sendPacket(packet);  // what this radio sends (its own and what it repeats) always goes to the broker
+  diagnostics.record(esp_timer_get_time()/1000000, MeshDiagnostics::TX, packet->getPayloadType(),
+                     packet->isRouteFlood() ? packet->getPathHashCount() : -1, packet->getRawLength());
+#ifdef FARSCAPE_MQTT_BRIDGE
+  bridge.sendPacket(packet);
+#endif
+}
+
+void MyMesh::logTxFail(mesh::Packet* packet, int len) {
+  diagnostics.record(esp_timer_get_time()/1000000, MeshDiagnostics::FAILED, packet->getPayloadType(),
+                     packet->isRouteFlood() ? packet->getPathHashCount() : -1, packet->getRawLength());
 }
 #endif
 

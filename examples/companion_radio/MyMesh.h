@@ -34,6 +34,7 @@
 #include <helpers/BaseSerialInterface.h>
 #include <helpers/IdentityStore.h>
 #include <helpers/SimpleMeshTables.h>
+#include "MeshDiagnostics.h"
 #include <helpers/StaticPoolPacketManager.h>
 #include <target.h>
 
@@ -141,7 +142,9 @@ protected:
   void sendFloodScoped(const mesh::GroupChannel& channel, mesh::Packet* pkt, uint32_t delay_millis=0) override;
 
   void logRxRaw(float snr, float rssi, const uint8_t raw[], int len) override;
-#if defined(FARSCAPE_WEB) && defined(FARSCAPE_MQTT_BRIDGE)
+#ifdef FARSCAPE_WEB
+  MeshDiagnostics diagnostics;
+  void logTxFail(mesh::Packet* packet, int len) override;
   void logRx(mesh::Packet* packet, int len, float score) override;
   void logTx(mesh::Packet* packet, int len) override;
 #endif

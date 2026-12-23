@@ -207,6 +207,30 @@ nav button[aria-pressed=true]{background:var(--active)}
 #petError:empty{display:none}
 #tank .row:last-child{margin-bottom:0}
 @media(max-width:430px){#netpill{width:10px;height:10px;flex:none;padding:0;background:currentColor;font-size:0}nav button{padding:6px 8px}}
+#diagnostics{justify-content:center;font-variant-numeric:tabular-nums}
+#diagnostics .page{margin:0;max-width:940px}
+#diagnostics h2{margin:0 auto 0 0;font-size:22px}
+#diagStamp{font-size:13px;color:var(--muted)}
+#diagWarnings:not(:empty){padding:10px 14px;border-left:3px solid var(--warn);background:var(--surface);margin-bottom:12px}
+#diagSummary,.diagPairs{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}
+#diagSummary section{padding:14px;margin-bottom:12px}
+#diagSummary strong{display:block;font-size:23px;margin:5px 0}
+#diagnostics small{color:var(--muted)}
+.diagPairs{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.diagLine{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--border);font-size:14px}
+.diagLine b{text-align:right;font-weight:600}
+#diagGraph{display:flex;align-items:end;gap:3px;height:76px;border-bottom:1px solid var(--border);margin:12px 0}
+#diagGraph div{display:flex;flex-direction:column-reverse;flex:1;background:var(--body);height:100%}
+#diagGraph i{background:var(--accent)}
+#diagGraph i+i{background:var(--warn)}
+#diagLog{max-height:286px;overflow:auto}
+#diagLog table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;text-align:left}
+#diagLog th,#diagLog td{padding:7px;border-bottom:1px solid var(--border)}
+#diagLog th{position:sticky;top:0;background:var(--surface);color:var(--muted)}
+@media(max-width:900px){nav button .label{display:none}}
+@media(max-width:660px){#diagSummary{grid-template-columns:1fr 1fr;gap:0 8px}.diagPairs{display:block}#diagSummary strong{font-size:19px}#diagStamp{order:4;width:100%}}
+@media(max-width:410px){nav button{padding:6px 5px}header{gap:4px}}
+@media(max-width:355px){header .wordmark{display:none}}
 </style>
 </head>
 <body>
@@ -220,6 +244,7 @@ nav button[aria-pressed=true]{background:var(--active)}
       <button id="tabChats" aria-pressed="true" title="Chats">💬<span class="label"> Chats</span></button>
       <button id="tabAquarium" aria-pressed="false" aria-label="Aquarium" title="Aquarium">🐟<span class="label"> Aquarium</span></button>
       <button id="tabContacts" aria-pressed="false" title="Contacts">👥<span class="label"> Contacts</span></button>
+      <button id="tabDiagnostics" aria-pressed="false" aria-label="Diagnostics" title="Diagnostics">📊<span class="label"> Diagnostics</span></button>
       <button id="tabSettings" aria-pressed="false" title="Settings">⚙<span class="label"> Settings</span><span id="fwBadge" hidden title="Update available" style="color:var(--accent)"> ●</span></button>
     </nav>
   </header>
@@ -267,6 +292,29 @@ nav button[aria-pressed=true]{background:var(--active)}
       </div>
       <div class="list" id="contactList"></div>
     </section>
+  </div>
+
+  <div class="main hidden" id="diagnostics">
+    <div class="page">
+      <div class="row">
+        <h2>Diagnostics</h2><span id="diagStamp" role="status"></span>
+        <button id="diagRefresh">Refresh</button><button id="diagCopy" disabled>Copy report</button>
+      </div>
+      <div id="diagWarnings" role="alert"></div>
+      <div id="diagData" hidden>
+        <div id="diagSummary"></div>
+        <section>
+          <div class="row"><b>Packet activity</b><span class="spacer"></span><b style="color:var(--accent)">● RX</b><b style="color:var(--warn)">● TX</b></div>
+          <div id="diagGraph" aria-hidden="true"></div><small id="diagRate"></small>
+        </section>
+        <section><h3>Recent packets</h3>
+          <div id="diagLog"></div>
+          <small>Last 16 mesh events, newest first. Signal is for the last radio hop. Flood counts show recorded path entries. Direct routes do not reveal distance.</small>
+        </section>
+        <div class="diagPairs" id="diagPanels"></div>
+        <p class="note">Radio counters start at boot or a statistics reset. Read errors exclude packets the radio never detected. The TX budget updates on send attempts. Chat counts use the radio’s retained history. Diagnostics refresh every 5 seconds on this tab. Reports omit message bodies, contact names and keys.</p>
+      </div>
+    </div>
   </div>
 
   <div class="main hidden" id="aquarium">
@@ -2371,8 +2419,148 @@ nav button[aria-pressed=true]{background:var(--active)}
   setInterval(function(){updatePet();},5000);
   setInterval(paintFish,100);
 
+  // Passive diagnostics. Keep the short traffic series in this browser only.
+  var diagLast, diagBusy = false, diagSamples = [], diagReport = "";
+  function diagAge(sec) {
+    if (sec < 60) return sec+"s";
+    if (sec < 3600) return Math.floor(sec/60)+"m "+sec%60+"s";
+    return Math.floor(sec/3600)+"h "+Math.floor(sec%3600/60)+"m";
+  }
+  function diagPlot(d) {
+    var dt = diagLast && d.uptime - diagLast.uptime;
+    if (!diagLast || diagLast.boot !== d.boot || dt < 0 || dt > 15 ||
+        d.rx < diagLast.rx || d.tx < diagLast.tx) diagSamples = [];
+    else if (dt > 0) {
+      diagSamples.push([d.rx-diagLast.rx,d.tx-diagLast.tx,dt]);
+      if (diagSamples.length > 36) diagSamples.shift();
+    }
+    if (!diagLast || dt !== 0 || !diagSamples.length) diagLast = d;
+    var graph = $("diagGraph"), peak = 1, rx = 0, tx = 0, seconds = 0;
+    graph.textContent = "";
+    diagSamples.forEach(function(s) {
+      peak = Math.max(peak,(s[0]+s[1])*60/s[2]);
+      rx += s[0]; tx += s[1]; seconds += s[2];
+    });
+    for (var i = 0; i < 36; ++i) {
+      var bar = el("div"), sample = diagSamples[i];
+      if (sample) {
+        bar.title = sample[0]+" RX / "+sample[1]+" TX in "+sample[2]+"s";
+        for (var j=0;j<2;j++) bar.appendChild(el("i")).style.height = (sample[j]*6000/sample[2]/peak)+"%";
+      }
+      graph.appendChild(bar);
+    }
+    $("diagRate").textContent = seconds ? (60*rx/seconds).toFixed(1)+" RX/min  ·  "+(60*tx/seconds).toFixed(1)+
+      " TX/min  ·  Last "+diagAge(seconds)+"  ·  Scale 0–"+Math.ceil(peak)+" packets/min" :
+      "Collecting a second sample to calculate packet rates…";
+  }
+  function renderDiagnostics(d) {
+    if (!Array.isArray(d.events) || typeof d.rx !== "number") throw new Error("Missing radio statistics");
+    diagPlot(d);
+    var recent = d.events.filter(function(e){return e[1] === 0;}), last = recent[0];
+    var none = "—", warnings = [], report = ["Baphomet "+d.version+" · "+new Date().toISOString()];
+    if (d.flags&1) warnings.push("Packet pool exhausted previously.");
+    if (d.flags&2) warnings.push("Channel access timed out.");
+    if (d.flags&4) warnings.push("Radio stayed out of receive mode for over 8 seconds.");
+    if (!d.clock) warnings.push("Clock not synced. Check time settings before comparing adverts.");
+    if (!d.free) warnings.push("No free packet buffers.");
+    if (d.queued && !d.budget) warnings.push("Waiting for airtime budget.");
+    if (d.saved >= d.capacity) warnings.push("Contact storage is full.");
+    $("diagWarnings").textContent = warnings.join(" ");
+    report.push(warnings.join(" "), $("diagRate").textContent);
+    $("diagSummary").textContent = "";
+    function stat(title, value, hint) {
+      var card = $("diagSummary").appendChild(el("section"));
+      card.appendChild(el("small","",title));
+      card.appendChild(el("strong","",value));
+      card.appendChild(el("small","",hint));
+      report.push(title+" "+value+" / "+hint);
+    }
+    stat("Received",d.rx,d.errors+" RX errors");
+    stat("Transmitted",d.tx,d.failed+" TX failures");
+    stat("Latest RX in log",last ? last[5]+" dBm" : none,last ? "SNR "+last[6]+" dB · "+diagAge(last[0])+" ago" : "No RX in log");
+    stat("TX queue",d.queued,d.free+" free buffers");
+    var types = ["Request","Response","Message","ACK","Advert","Channel","Group data","Anon request","Path","Trace","Multipart","Control"];
+    var log = $("diagLog"), table = el("table"), head = table.createTHead().insertRow(), body = table.createTBody();
+    var cols = ["Age","Flow","Type","Route","Bytes","RSSI","SNR"];
+    cols.forEach(function(c){head.appendChild(el("th","",c));});
+    report.push(cols.join(" | "));
+    d.events.forEach(function(e){
+      var values = [diagAge(e[0]),["RX","TX","Failed"][e[1]],types[e[2]] || (e[2]===15 ? "Custom" : "Type "+e[2]),
+        e[3]<0 ? "Direct" : "Flood · "+e[3],e[4],e[1] ? none : e[5]+" dBm",e[1] ? none : e[6]+" dB"];
+      var row = body.insertRow();
+      values.forEach(function(v){row.insertCell().textContent = v;});
+      row.cells[1].style.color = ["var(--accent)","var(--warn)","var(--bad)"][e[1]];
+      report.push(values.join(" | "));
+    });
+    var left = log.scrollLeft, top = log.scrollTop;
+    if (log.firstChild) log.replaceChild(table,log.firstChild); else log.appendChild(table);
+    log.scrollLeft = left; log.scrollTop = top;
+    if (!d.events.length) log.replaceChild(el("p","","No mesh packets recorded since boot."),table);
+    $("diagPanels").textContent = "";
+    function panel(title, fields) {
+      var box = $("diagPanels").appendChild(el("section"));
+      box.appendChild(el("h3","",title));
+      report.push("",title);
+      fields.forEach(function(f){
+        var line = box.appendChild(el("div","diagLine"));
+        line.appendChild(el("span","",f[0])); line.appendChild(el("b","",f[1]));
+        report.push(f.join("  "));
+      });
+    }
+    function pair(a,b){return a+" / "+b;}
+    function duration(ms){return (ms/1000).toFixed(2)+" s";}
+    function on(v){return v ? "On" : "Off";}
+    function percent(n,total){return total ? (100*n/total).toFixed(1)+"%" : none;}
+    function average(index,unit) {
+      if (!recent.length) return none;
+      return (recent.reduce(function(sum,e){return sum+e[index];},0)/recent.length).toFixed(1)+unit;
+    }
+    panel("LoRa radio", [["Frequency",d.freq+" MHz"],["Bandwidth",d.bw+" kHz"],["Spreading / coding","SF"+d.sf+" · 4/"+d.cr],
+      ["TX power",d.power+" dBm"],["Noise floor",d.noise ? d.noise+" dBm" : none],["Channel activity detection",on(d.cad)],
+      ["Repeating",on(d.repeat)],["Path hash",d.hash+" B"]]);
+    panel("Airtime & buffers", [["Est. receive airtime",duration(d.rxMs)],["Transmit airtime",duration(d.txMs)],
+      ["Last TX budget",duration(d.budget)],["TX budget limit",duration(d.budgetMax)],
+      ["Offline app queue",pair(d.offline,d.offlineMax)],["Direct RX / TX",pair(d.rxDirect,d.txDirect)],
+      ["Flood RX / TX",pair(d.rxFlood,d.txFlood)],["Duplicates · direct / flood",pair(d.dupDirect,d.dupFlood)]]);
+    panel("Reception in log", [["RX samples",recent.length],["Mean RSSI",average(5," dBm")],
+      ["Mean SNR",average(6," dB")],["Below 0 dB SNR",recent.filter(function(e){return e[6]<0;}).length],
+      ["Zero-hop floods",recent.filter(function(e){return e[3]===0;}).length]]);
+    panel("Radio totals", [["RX read errors",percent(d.errors,d.rx+d.errors)],
+      ["TX failures",percent(d.failed,d.tx+d.failed)],["Flood duplicates",d.dupFlood],["Direct duplicates",d.dupDirect],
+      ["Parsed RX",d.rxDirect+d.rxFlood]]);
+    panel("Saved routes", [["Contacts",pair(d.saved,d.capacity)],["Repeaters",d.repeaters],
+      ["Advert timestamp within 24h",d.clock ? d.recent : none],["Zero-hop paths",d.local],["Via repeaters",d.routed],["No learned path",d.unknown]]);
+    panel("Chat history", [["Incoming",d.incoming],["Channel sends",d.channels],["Direct · delivered",d.delivered],
+      ["Direct · pending",d.pending],["Direct · unconfirmed",d.unconfirmed],["Direct · failed",d.sendFailed],["Confirmed (excl. pending)",percent(d.delivered,d.delivered+d.unconfirmed+d.sendFailed)]]);
+    panel("Device", [["Uptime",diagAge(d.uptime)],["Battery",d.mv>0 ? (d.mv/1000).toFixed(2)+" V" : none],
+      ["Wi-Fi signal",d.wifi ? d.wifi+" dBm" : none],["Companion app",d.app ? "Connected" : "Disconnected"],
+      ["Heap free / minimum",pair(Math.floor(d.heap/1024),Math.floor(d.minHeap/1024))+" KiB"]]);
+    panel("Firmware", [["Board profile",d.build],["Baphomet",d.version],["MeshCore",d.mesh],["Dispatcher flags","0x"+d.flags.toString(16)]]);
+    diagReport = report.join("\n");
+    $("diagCopy").disabled = false;
+    $("diagData").hidden = false;
+    $("diagStamp").textContent = "Updated "+new Date().toLocaleTimeString();
+  }
+  function updateDiagnostics() {
+    if (diagBusy || document.hidden || $("diagnostics").classList.contains("hidden")) return;
+    diagBusy = $("diagRefresh").disabled = true;
+    apiJson("diagnostics").then(renderDiagnostics).catch(function(e){
+      $("diagWarnings").textContent = "Refresh failed. "+e.message+(diagReport ? " Showing the last snapshot." : "");
+    }).then(function(){diagBusy = $("diagRefresh").disabled = false;});
+  }
+  $("diagRefresh").onclick = updateDiagnostics;
+  $("diagCopy").onclick = function(){
+    copyText(diagReport,function(ok){
+      $("diagCopy").textContent = ok ? "Copied" : "Copy failed";
+      setTimeout(function(){$("diagCopy").textContent = "Copy report";},2000);
+    });
+  };
+  $("tabDiagnostics").onclick = function(){showTab("diagnostics");updateDiagnostics();};
+  document.addEventListener("visibilitychange",updateDiagnostics);
+  setInterval(updateDiagnostics,5000);
+
   function showTab(name) {
-    ["chats", "aquarium", "contacts", "settings"].forEach(function (t) {
+    ["chats", "aquarium", "contacts", "diagnostics", "settings"].forEach(function (t) {
       $(t).classList.toggle("hidden", t !== name);
       $("tab" + t.charAt(0).toUpperCase() + t.slice(1)).setAttribute("aria-pressed", t === name ? "true" : "false");
     });

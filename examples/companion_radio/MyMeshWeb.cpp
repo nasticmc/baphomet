@@ -404,6 +404,79 @@ bool MyMesh::handleWebApi(bool is_post, const char* op, const char* query, const
     return true;
   }
 
+  if (!is_post && !strcmp(op, "diagnostics")) {
+    const uint32_t uptime = esp_timer_get_time() / 1000000;
+    const auto* tables = static_cast<SimpleMeshTables*>(getTables());
+    j.raw("{"); j.key("boot"); j.u32(farscape.bootId());
+    auto field = [&](const char* key, uint32_t value) { j.chr(','); j.key(key); j.u32(value); };
+    field("uptime", uptime);
+    field("rx", radio_driver.getPacketsRecv());
+    field("tx", radio_driver.getPacketsSent());
+    field("errors", radio_driver.getPacketsRecvErrors());
+    field("failed", diagnostics.failures);
+    field("rxDirect", getNumRecvDirect()); field("rxFlood", getNumRecvFlood());
+    field("txDirect", getNumSentDirect()); field("txFlood", getNumSentFlood());
+    field("dupDirect", tables->getNumDirectDups()); field("dupFlood", tables->getNumFloodDups());
+    field("rxMs", getReceiveAirTime()); field("txMs", getTotalAirTime());
+    field("budget", getRemainingTxBudget());
+    field("budgetMax", getDutyCycleWindowMs() / (1.0f + getAirtimeBudgetFactor()));
+    field("queued", _mgr->getOutboundTotal()); field("free", _mgr->getFreeCount());
+    field("offline", offline_queue_len); field("offlineMax", OFFLINE_QUEUE_SIZE);
+    field("flags", _err_flags); field("cad", getCADEnabled());
+    field("repeat", _prefs.isRepeatEn()); field("hash", _prefs.path_hash_mode + 1);
+    field("sf", _prefs.sf); field("cr", _prefs.cr);
+    j.raw(","); j.key("freq"); j.f(_prefs.freq, 3);
+    j.raw(","); j.key("bw"); j.f(_prefs.bw, 3);
+    j.raw(","); j.key("power"); j.i32(_prefs.tx_power_dbm);
+    j.raw(","); j.key("noise"); j.i32(radio_driver.getNoiseFloor());
+    field("heap", ESP.getFreeHeap()); field("minHeap", ESP.getMinFreeHeap());
+    j.raw(","); j.key("mv"); j.i32(board.getBattMilliVolts());
+    field("app", _serial->isConnected());
+    j.raw(","); j.key("wifi"); j.i32(WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0);
+    j.raw(","); j.key("build"); j.str(SERENITY_BUILD);
+    j.raw(","); j.key("version"); j.str(SERENITY_VERSION);
+    j.raw(","); j.key("mesh"); j.str(FIRMWARE_VERSION);
+
+    unsigned saved = 0, repeaters = 0, local = 0, routed = 0, unknown = 0, recent = 0;
+    const uint32_t now = getRTCClock()->getCurrentTime();
+    const int total = getNumContacts();
+    for (int i = 0; i < total; ++i) {
+      ContactInfo c;
+      if (!getSavedContact(i, c)) continue;
+      ++saved;
+      if (c.type == ADV_TYPE_REPEATER) ++repeaters;
+      if (c.out_path_len == OUT_PATH_UNKNOWN) ++unknown;
+      else if (c.out_path_len & 63) ++routed;
+      else ++local;
+      if (now >= kMinSaneEpoch && now >= c.last_advert_timestamp && now - c.last_advert_timestamp < 86400) ++recent;
+    }
+    field("saved", saved); field("capacity", MAX_CONTACTS);
+    field("repeaters", repeaters); field("local", local); field("routed", routed); field("unknown", unknown);
+    field("recent", recent); field("clock", now >= kMinSaneEpoch);
+    unsigned delivery[5] = {}, incoming = 0, channels = 0;
+    for (int i = 0; i < farscape.historyCount(); ++i) {
+      const auto* msg = farscape.historyAt(i);
+      if (!msg || msg->kind == FarscapeMsg::DELETED) continue;
+      if (!msg->out) ++incoming;
+      else if (msg->kind == FarscapeMsg::CHANNEL) ++channels;
+      else if (msg->status < 5) ++delivery[msg->status];
+    }
+    field("incoming", incoming); field("channels", channels);
+    field("pending", delivery[FarscapeMsg::PENDING]); field("delivered", delivery[FarscapeMsg::DELIVERED]);
+    field("unconfirmed", delivery[FarscapeMsg::UNCONFIRMED]); field("sendFailed", delivery[FarscapeMsg::FAILED]);
+    j.raw(","); j.key("events"); j.chr('[');
+    for (unsigned i = 0; i < diagnostics.count; ++i) {
+      const auto& e = diagnostics.newest(i);
+      if (i) j.chr(',');
+      j.chr('['); j.u32(uptime - e.seconds); j.chr(','); j.u32(e.direction);
+      j.chr(','); j.u32(e.type); j.chr(','); j.i32(e.hops); j.chr(','); j.u32(e.bytes);
+      j.chr(','); j.i32(e.rssi); j.chr(','); j.f(e.snr4 / 4.0, 2); j.chr(']');
+    }
+    j.raw("]}");
+    if (j.full) error(j, status, 500, "Diagnostics too large");
+    return true;
+  }
+
   if (!is_post && strcmp(op, "state") == 0) {
     j.raw("{");
     j.key("boot"); j.u32(farscape.bootId());
