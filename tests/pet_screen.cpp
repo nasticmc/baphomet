@@ -59,7 +59,8 @@ int main() {
   pet.s.id = 7;
   pet.s.age = 360;
   const char* options[] = {"Feed","Clean","Change colour","Allow visitors","Next destination",
-                           "Visit","Return guest","Breed","Retire and hatch","Back to tank"};
+                           "Visit","Return guest","Breed","Retire and hatch","Markings","Eyes",
+                           "Surprise colours","Choose animal","Back to tank"};
   for (auto action : options) {
     for (auto screen : {&m5, &oled}) {
       screen->clear();
@@ -73,6 +74,27 @@ int main() {
   press(BUTTON_EVENT_DOUBLE_CLICK);
   press(BUTTON_EVENT_LONG_PRESS);
   assert(!menu.active && pet.s.enabled);
+  menu.toggle();
+  // From Feed go backwards past Back to the habitat selector.
+  press(BUTTON_EVENT_DOUBLE_CLICK);
+  press(BUTTON_EVENT_DOUBLE_CLICK);
+  press(BUTTON_EVENT_LONG_PRESS);
+  press(BUTTON_EVENT_CLICK);       // Air
+  press(BUTTON_EVENT_LONG_PRESS);  // Eagle
+  press(BUTTON_EVENT_CLICK);       // Bird
+  press(BUTTON_EVENT_CLICK);       // Owl
+  menu.render(m5,mesh);
+  assert(m5.lastLine == "Owl" && pet.species() == 0);
+  press(BUTTON_EVENT_LONG_PRESS);
+  assert(pet.species() == 258);
+  press(BUTTON_EVENT_LONG_PRESS);
+  press(BUTTON_EVENT_DOUBLE_CLICK);
+  press(BUTTON_EVENT_DOUBLE_CLICK);
+  // Back from Air
+  press(BUTTON_EVENT_LONG_PRESS);
+  assert(pet.species() == 258);
+  press(BUTTON_EVENT_TRIPLE_CLICK);
+  assert(pet.selectAnimal(0,0));
   menu.toggle();
   press(BUTTON_EVENT_LONG_PRESS);
   assert(pet.s.food == 95);
@@ -132,6 +154,20 @@ int main() {
       }
     }
   }
+  for (unsigned id=1; id<=554; ++id) {
+    if (!animals::known(id)) continue;
+    pet.s.species = pet.guestSpecies = id;
+    for (auto d : {&m5, &oled, &deck, &e213, &e290}) {
+      for (auto visitor : {pet.Empty,pet.Present}) {
+        pet.visitor = visitor;
+        d->clear();
+        drawPet(*d,"07:30",3);
+        assert(d->pixels > 20 && d->text.find(animals::lookup(id).name)!=std::string::npos);
+      }
+    }
+  }
+  pet.s.species = pet.guestSpecies = 0;
+  pet.visitor = pet.Empty;
   g_mock_millis = 4000;
   checkStage(360, pet_art::adultStroke);
   g_mock_millis = 8000;

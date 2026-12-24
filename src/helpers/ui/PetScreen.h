@@ -12,6 +12,36 @@ inline uint32_t tankInterval(bool paper, bool idle, unsigned clockStep = 1) {
   return idle || pet.sleeping ? 30000 : 4000;
 }
 
+inline void drawAnimal(DisplayDriver& d, bool guest, int cx, int cy, int scale, bool left) {
+  auto tile = animals::lookup(guest ? pet.guestAnimal() : pet.species()).pixels;
+  if (!tile) return;
+#ifdef PET_COLOR
+  auto& traits = guest ? pet.guestTraits : pet.s.traits;
+  unsigned body = guest ? traits.body : pet.body();
+#endif
+  for (int y=0; y<16; ++y) for (int x=0; x<16; ++x) {
+    auto ink = animals::pixel(tile,x,y);
+    if (!ink) continue;
+    int px = cx+((left ? 15-x : x)-8)*scale, py = cy+(y-8)*scale;
+#ifdef PET_COLOR
+    if (!d.isEink()) {
+      unsigned gene = ink == 1 ? body : ink == 2 ? traits.scales : traits.eyes;
+      d.setColor(gene != 6 ? PetColour::rgb565(gene) : ink == 3 ? 0x1083 : ink == 2 ? 0xffba : 0xffff);
+    } else
+#endif
+    {
+      // Keep thin wings and tentacles connected even at one pixel per cell.
+      if (ink == 3 && animals::pixel(tile,x>0 ? x-1 : x,y) == 1) continue;
+      if (ink == 2 && scale > 1) {
+        for (int row=0; row<scale; row+=2) d.fillRect(px,py+row,scale,1);
+        continue;
+      }
+    }
+    d.fillRect(px,py,scale,scale);
+  }
+  d.setColor(UIColor::primary_txt);
+}
+
 inline void drawPaperTank(DisplayDriver& d, unsigned frame, const char* action, const char* detail) {
   using namespace pet_art;
   const int w = d.width(), h = d.height();
@@ -24,10 +54,19 @@ inline void drawPaperTank(DisplayDriver& d, unsigned frame, const char* action, 
   const bool left = phase >= 2 && phase < 6;
   const bool stroke = phase & 1;
   d.fillRect(3, floor, w - 6, 2);
-  d.drawXbm(3, floor - 21, weed, 24, 21);
-  d.drawXbm(w - 27, floor - 21, weed, 24, 21);
-  d.drawXbm(10 + bob, 41 - 3 * phase, bubble, 8, 7);
-  d.drawXbm(w - 18 - bob, 40 - 3 * ((phase+3)%8), bubble, 8, 7);
+  if (pet.species() >= 256) {
+    for (int x : {6, w-26}) {
+      d.fillRect(x+bob,24,19,2);
+      d.fillRect(x+5+bob,21,9,3);
+      if (pet.species() >= 512)
+        for (int i=0; i<6; ++i) d.fillRect(x+i*3,floor-3-i%3,1,3+i%3);
+    }
+  } else {
+    d.drawXbm(3, floor - 21, weed, 24, 21);
+    d.drawXbm(w - 27, floor - 21, weed, 24, 21);
+    d.drawXbm(10 + bob, 41 - 3 * phase, bubble, 8, 7);
+    d.drawXbm(w - 18 - bob, 40 - 3 * ((phase+3)%8), bubble, 8, 7);
+  }
   if (pet.visible()) {
     // Leave a separate lane on the right for a visitor, and clear the nest below.
     const int x = pair ? cx - 23 + bob : cx + (pet.sleeping ? 0 : bob * 4);
@@ -36,6 +75,10 @@ inline void drawPaperTank(DisplayDriver& d, unsigned frame, const char* action, 
       const auto* shell = pet.s.age >= 4 ? egg2 : pet.s.age >= 2 ? egg1 : egg0;
       if (pair || floor < 72) d.drawXbm(x - 16, y - 14, eggSmall, 32, 28);
       else d.drawXbm(cx - 32 + bob, floor - 56, shell, 64, 56);
+    } else if (pet.species()) {
+      int scale = pair || floor < 72 ? 2 : pet.stage() >= 2 ? 4 : 3;
+      int centre = pet.species() >= 512 ? floor-8*scale-(stroke?1:0) : y;
+      drawAnimal(d,false,x,centre,scale,left && !pair);
     } else if (!pair && pet.stage() >= 2 && floor >= 72) {
       const auto* pose = pet.sleeping ? asleep : frame % 16 == 4 ? blinkLeft
                          : left ? (stroke ? adultLeftStroke : adultLeft)
@@ -52,7 +95,8 @@ inline void drawPaperTank(DisplayDriver& d, unsigned frame, const char* action, 
   if (guest) {
     const int x = pair ? cx + 23 - bob : cx - bob*5;
     const auto* pose = pair || !left ? (stroke ? youngLeft : youngLeftStroke) : (stroke ? young : youngStroke);
-    d.drawXbm(x - 20, cy - 20 + bob, pose, 40, 35);
+    if (pet.guestAnimal()) drawAnimal(d,true,x,cy+bob,2,pair || !left);
+    else d.drawXbm(x - 20, cy - 20 + bob, pose, 40, 35);
   }
   if (pet.s.pending) d.drawXbm(w - 43, floor - 14, eggTiny, 16, 14);
   for (int i = 0; i < pet.s.dirt; ++i) d.fillRect(27 + i * 4, floor - 4, 2, 2);
@@ -63,6 +107,7 @@ inline void drawPaperTank(DisplayDriver& d, unsigned frame, const char* action, 
   else d.drawTextEllipsized(3, h - 35, w - 6, info);
   const char* status = !pet.visible() ? (pet.phase == pet.Uncertain ? "Retry recall" : pet.result)
                        : pet.sleeping ? "Sleeping" : pet.life();
+  if (pet.species() && pet.phase == pet.Home && !pet.sleeping && pet.s.age >= 5) status = animals::lookup(pet.species()).name;
   if (action) status = action;
   if (d.getTextWidth(status) <= w - 6) d.drawTextCentered(cx, h - 18, status);
   else d.drawTextEllipsized(3, h - 18, w - 6, status);
@@ -120,7 +165,7 @@ inline void drawPet(DisplayDriver& d, const char* clock, int unread, bool idle =
 #ifdef PET_COLOR
     d.setColor(0x76df);
 #endif
-    for (int i=0; i<3; ++i) {
+    for (int i=0; i<3 && pet.species()<256; ++i) {
       int y = h - 18*z - (frame*(paper ? 5 : 2) + 9*i) % (h-31*z);
       d.drawRect((i ? w-(5+i*4)*z : 5*z) + sway, y, 3*z, 3*z);
     }
@@ -136,6 +181,13 @@ inline void drawPet(DisplayDriver& d, const char* clock, int unread, bool idle =
     if (!visitor && pet.sleeping) {
       x = w / 2 - 6 * scale;
       left = false;
+    }
+    unsigned id = visitor ? pet.guestAnimal() : pet.species();
+    if (id) {
+      int size = pair || h < 58*z ? 1 : scale;
+      int centre = !pair && id >= 512 ? h-12*z-size*8 : y;
+      drawAnimal(d,visitor,x+7*scale,centre,size,left);
+      return;
     }
     static const char* rows[] = {"      ###    ", " #  #######  ", " ## ######## ", " ########### ",
                                  " ## ######## ", " #  #######  ", "      ###    "};
@@ -171,6 +223,7 @@ inline void drawPet(DisplayDriver& d, const char* clock, int unread, bool idle =
   for (int i = 0; i < pet.s.dirt; i++) d.fillRect(4 + i * 5 * z, h - 13 * z, 2 * z, 2 * z);
   const char* label = pet.phase == pet.Uncertain ? "Retry recall" : pet.phase != pet.Home ? pet.result
                       : pet.sleeping ? "Sleeping" : pet.life();
+  if (pet.species() && pet.phase == pet.Home && !pet.sleeping && pet.s.age >= 5) label = animals::lookup(pet.species()).name;
   if (action) label = action;
   if (d.getTextWidth(label) > w - 6) d.drawTextEllipsized(3, h - 10*z, w - 6, label);
   else d.drawTextCentered(w/2, h - 10*z, label);

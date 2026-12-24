@@ -217,6 +217,18 @@ class CompanionBrowserTests(unittest.TestCase):
                 self.assertEqual(page.locator('#settings #tank, a[href="/eink"]').count(), 0)
                 click("#petPower")
                 page.wait_for_selector("#reef")
+                for group, size, animal, label in ((1,18,273,"Bug"),(2,43,554,"Kitsune"),(0,15,0,"Tropical fish")):
+                    page.select_option("#animalSet",str(group))
+                    self.assertEqual(page.locator("#animalKind option").count(),size+1)
+                    page.select_option("#animalKind",str(animal))
+                    click('[data-care="species"]')
+                    page.locator("#petStage").filter(has_text=label).wait_for()
+                    if animal:
+                        self.assertEqual(len(self.mock.TILES[animal]),64)
+                page.select_option("#petPart","eyes")
+                with page.expect_response(lambda r: "action=eyes" in r.url):
+                    click("#petTint")
+                self.assertEqual(self.mock.dev["pet"]["genes"][2],8)
                 for action, status in (("feed", "Food 80%"), ("clean", "Waste 0"),
                                        ("visit", "Visiting"), ("recall", "Returned")):
                     click(f'[data-care="{action}"]')
@@ -232,6 +244,7 @@ class CompanionBrowserTests(unittest.TestCase):
                 click('[data-care="breed"]')
                 page.locator("#nest").filter(has_text="Egg ready").wait_for()
                 self.assertTrue(page.is_disabled('[data-care="hatch"]'))
+                self.assertTrue(page.is_disabled('[data-care="species"]'))
                 click('[data-care="return"]')
                 page.locator("#petStage").filter(has_text="Adult").wait_for()
                 page.once("dialog", lambda dialog: dialog.dismiss())
@@ -243,4 +256,35 @@ class CompanionBrowserTests(unittest.TestCase):
                 click("#petPower")
                 page.locator("#reef").wait_for(state="hidden")
                 self.assertFalse(errors)
+                page.close()
+
+    def test_animal_edition_controls(self):
+        self.addCleanup(self.mock.dev.pop, "edition", None)
+        self.addCleanup(self.mock.dev.pop, "pet", None)
+        for edition, count in ((1,15),(2,18),(3,43),(4,1)):
+            with self.subTest(edition=edition):
+                with self.mock.lock:
+                    self.mock.dev.pop("pet", None)
+                    self.mock.dev["edition"] = edition
+                page = self.browser.new_page()
+                self.addCleanup(page.close)
+                page.set_default_timeout(12000)
+                page.route("https://**/*", lambda route: route.abort())
+                page.goto(self.base+"/")
+                page.wait_for_selector('.conv[data-key="c:0"]')
+                page.click("#tabAquarium")
+                page.click("#petPower")
+                page.wait_for_selector("#reef")
+                if edition==4:
+                    self.assertTrue(page.is_hidden("#animalRow"))
+                else:
+                    self.assertEqual(page.locator("#animalSet option").count(),1)
+                    self.assertEqual(page.locator("#animalKind option").count(),count+1)
+                    page.select_option("#animalKind",str(767+edition))
+                    with page.expect_response(lambda r: "action=species" in r.url) as response:
+                        page.click('[data-care="species"]')
+                    state=response.value.json()
+                    self.assertEqual(state["species"]>>8,edition-1)
+                    if state["species"]:
+                        self.assertEqual(len(state["tile"]),128)
                 page.close()

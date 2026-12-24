@@ -18,3 +18,14 @@ class PetTests(unittest.TestCase):
                                         "-Itest/mocks", "-Isrc", "-Isrc/helpers/ui",
                                         f"tests/{source}.cpp", "-o", binary], cwd=root, check=True)
                         subprocess.run([binary], cwd=tmp, check=True)
+
+    def test_animal_editions(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "animals"
+            for edition in range(5):
+                with self.subTest(edition=edition):
+                    subprocess.run(["g++", "-std=c++17", f"-DBAPHOMET_PET_SET={edition}",
+                                    "-Isrc/helpers/ui", "tests/animal_sets.cpp", "-o", binary],
+                                   cwd=root, check=True)
+                    subprocess.run([binary], cwd=tmp, check=True)

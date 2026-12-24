@@ -6,7 +6,8 @@
 
 // Main-loop only. Keep a peer's key rather than trusting a contact index after a sync.
 class PetMenu {
-  enum Item { Feed, Clean, Colour, Hosting, Peer, Travel, Return, Breed, Hatch, Back, Enable };
+  enum Item { Feed, Clean, Colour, Hosting, Peer, Travel, Return, Breed, Hatch, Markings, Eyes, Surprise, Animal, Back, Enable };
+  animals::Picker picker;
   uint32_t armed = 0;
   int item = Back, peer = -1;
   uint8_t key[32] = {};
@@ -31,6 +32,7 @@ class PetMenu {
 
   void toggle() {
     armed = 0;
+    picker.close();
     active = !active;
     item = pet.s.enabled ? Feed : Enable;
     notice = nullptr;
@@ -39,12 +41,21 @@ class PetMenu {
   void input(int event, BaseChatMesh& mesh, const char* name) {
     notice = nullptr;
     if (event == BUTTON_EVENT_TRIPLE_CLICK) { active = false; return; }
+    if (!pet.s.enabled) picker.close();
+    if (picker.active()) {
+      if (event == BUTTON_EVENT_LONG_PRESS) {
+        int choice = picker.select(pet.species());
+        if (choice >= 0 && !pet.selectAnimal(choice,esp_random())) notice = "Visit or egg active";
+      } else picker.move(event == BUTTON_EVENT_DOUBLE_CLICK ? -1 : 1);
+      return;
+    }
     if (event != BUTTON_EVENT_LONG_PRESS) {
       armed = 0;
       if (!pet.s.enabled) item = item == Back ? Enable : Back;
       else {
         const int count = Back + 1;
-        item = (item + count + (event == BUTTON_EVENT_DOUBLE_CLICK ? -1 : 1)) % count;
+        int dir = event == BUTTON_EVENT_DOUBLE_CLICK ? -1 : 1;
+        do { item = (item + count + dir) % count; } while (item == Animal && animals::edition == 4);
       }
       return;
     }
@@ -62,6 +73,17 @@ class PetMenu {
     }
     if (!pet.s.enabled) { item = Enable; return; }
     switch (item) {
+      case Markings:
+      case Eyes:
+      case Surprise:
+        if (pet.phase != pet.Home) notice = "Recall first";
+        else if (item == Surprise) pet.randomColours(esp_random());
+        else pet.cycleDetail(item == Eyes);
+        break;
+      case Animal:
+        if (pet.canChange()) picker.open(pet.species());
+        else notice = "Visit or egg active";
+        break;
       case Feed:
         if (!pet.visible() || pet.sleeping) notice = "Away or asleep";
         else pet.feed();
@@ -104,12 +126,12 @@ class PetMenu {
   }
 
   int render(DisplayDriver& d, BaseChatMesh& mesh) {
-    if (!pet.s.enabled && item != Back) item = Enable;
+    if (!pet.s.enabled) { picker.close(); if (item != Back) item = Enable; }
     if (pet.s.enabled && item == Enable) item = Feed;
     const char* actions[] = {"Feed", "Clean", "Change colour",
       pet.s.hosting ? "Close hosting" : "Allow visitors", "Next destination",
       pet.phase == pet.Home ? "Visit" : "Recall", "Return guest", "Breed",
-      "Retire and hatch", "Back to tank", "Enable pet"};
+      "Retire and hatch", "Markings", "Eyes", "Surprise colours", "Choose animal", "Back to tank", "Enable pet"};
     if (!pet.s.enabled) {
       d.setColor(UIColor::primary_txt);
       d.setTextSize(1);
@@ -117,15 +139,19 @@ class PetMenu {
       d.drawTextCentered(d.width()/2, d.height()/2 + 2, item == Back ? "Back" : actions[item]);
       return 2000;
     }
-    const char* colours[] = {"Coral","Tangerine","Gold","Mint","Lagoon","Orchid"};
     char stats[40];
     snprintf(stats, sizeof(stats), "Food %u  Joy %u", pet.s.food, pet.s.happy);
     const char* detail = stats;
+    if (item == Animal) detail = !picker.active() ? animals::lookup(pet.species()).name :
+        picker.group < 0 ? "Choose habitat" : "Choose animal";
     if (item == Breed) detail = pet.s.pending ? "Egg ready" : pet.canBreed() ? "Ready" : "Two adults needed";
     if (item == Hatch) detail = pet.canHatch() ? "Replace parent" : "No egg or busy";
     if (item == Travel) detail = pet.result;
     if (item == Clean) detail = pet.s.dirt ? "Needs cleaning" : "Clean";
-    if (item == Colour) detail = colours[pet.s.colour];
+    if (item == Colour) detail = pet.pigmentName(pet.body());
+    if (item == Eyes) detail = pet.pigmentName(pet.s.traits.eyes);
+    if (item == Markings) detail = pet.pigmentName(pet.s.traits.scales);
+    if (item == Surprise) detail = "Randomise all";
     if (item == Return) detail = pet.visitor == pet.Present ? (pet.returnPending(millis()) ? "Returning" : pet.guest) : "No guest";
     if (item == Peer || (item == Travel && pet.phase == pet.Home)) {
       auto c = peer < 0 ? nullptr : mesh.lookupContactByPubKey(key, 32);
@@ -135,7 +161,7 @@ class PetMenu {
       armed = 0;
       notice = nullptr;
     }
-    drawPet(d, pet.life(), -1, false, 1, actions[item], notice ? notice : detail);
+    drawPet(d, pet.life(), -1, false, 1, picker.active() ? picker.label() : actions[item], notice ? notice : detail);
     return tankInterval(d.isEink(), false);
   }
 };

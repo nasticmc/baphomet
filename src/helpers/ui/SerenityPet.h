@@ -1,5 +1,6 @@
 #pragma once
 #include "dx/PetColour.h"
+#include "Animals.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -14,16 +15,35 @@ struct SerenityPet {
     uint8_t body = 6, scales = 6, eyes = 6;
     bool valid() const { return PetColour::valid(body) && PetColour::valid(scales) && PetColour::valid(eyes); }
   } guestTraits;
-  struct Save : Legacy {
+  struct SaveV2 : Legacy {
     uint32_t generation = 1;
     Traits traits, egg;
     uint8_t pending = 0;
-    Save() { version = 2; }
+  };
+  struct Save : SaveV2 {
+    uint16_t species = animals::first;
+    Save() { version = 3; }
     bool valid() const {
-      return version == 2 && id && colour < 6 && traits.valid() && egg.valid() && pending <= 1 &&
+      return version == 3 && animals::known(species) && id && colour < 6 && traits.valid() && egg.valid() && pending <= 1 &&
              generation && food <= 100 && happy <= 100 && dirt <= 5;
     }
   } s;
+  // Keep an unavailable species in NVS so switching editions is reversible.
+  unsigned species() const { return animals::available(s.species) ? s.species : animals::first; }
+  unsigned guestAnimal() const { return animals::available(guestSpecies) ? guestSpecies : 0; }
+  bool canChange() const {
+    return s.enabled && phase == Home && visitor != Reserved && visitor != Present && !s.pending;
+  }
+  bool selectAnimal(unsigned choice, uint32_t sample) {
+    if (!canChange() || animals::edition == 4) return false;
+    if (choice >= animals::mystery && animals::edition &&
+        choice != animals::mystery + animals::edition - 1) return false;
+    unsigned id = animals::choose(choice, sample);
+    if (!animals::available(id)) return false;
+    s.species = id;
+    dirty = true;
+    return true;
+  }
   uint32_t guestSpecies = 0;
   // Body 6 means use the selected legacy palette on a locally created pet.
   uint8_t body() const { return s.traits.body == 6 ? s.colour : s.traits.body; }
@@ -32,9 +52,25 @@ struct SerenityPet {
     s.traits.body = 6;
     dirty = true;
   }
+  static const char* pigmentName(unsigned value) {
+    static const char* const names[] = {"Coral","Tangerine","Gold","Mint","Lagoon","Orchid","Default"};
+    return value <= 6 ? names[value] : "Custom hue";
+  }
+  void cycleDetail(bool eyes) {
+    auto& value = eyes ? s.traits.eyes : s.traits.scales;
+    value = value >= 6 ? 0 : value+1;
+    dirty = true;
+  }
+  void randomColours(uint32_t sample) {
+    s.traits.body = 8 + sample%240;
+    s.traits.scales = 8 + (sample/240)%240;
+    s.traits.eyes = 8 + (sample/57600)%240;
+    s.colour = PetColour::fallback(s.traits.body);
+    dirty = true;
+  }
   bool canBreed() const {
     return s.enabled && !s.pending && phase == Home && visitor == Present && !returning &&
-           guestSpecies == 0 && stage() >= 2 && guestStage >= 2 && host.id != s.id;
+           animals::available(s.species) && guestSpecies == s.species && stage() >= 2 && guestStage >= 2 && host.id != s.id;
   }
   bool breed(uint32_t sample) {
     if (!canBreed()) return false;
@@ -102,7 +138,7 @@ struct SerenityPet {
   unsigned stage() const { return s.age < 60 ? 0 : s.age < 360 ? 1 : s.age < 4320 ? 2 : 3; }
   const char* life() const {
     return s.age < 5      ? "Egg"
-           : stage() == 0 ? "Fry"
+           : stage() == 0 ? (species() ? "Baby" : "Fry")
            : stage() == 1 ? "Young"
            : stage() == 2 ? "Adult"
                           : "Elder";
@@ -280,7 +316,9 @@ struct SerenityPet {
         if (modern) {
           if (body() > 6 || g.scales > 6 || g.eyes > 6)
             used += snprintf(frame + used, sizeof(frame) - used, "|H1|%u|%u|%u", body(), g.scales, g.eyes);
-          snprintf(frame + used, sizeof(frame) - used, "|P1|0|S1|0");
+          unsigned idOnWire = species();
+          if (idOnWire >= 256 && (n < 6 || strcmp(f[5], idOnWire >= 512 ? "L1" : "A1"))) idOnWire = 0;
+          snprintf(frame + used, sizeof(frame) - used, "|P1|0|S1|%u", idOnWire);
         }
         beginPhase(Commit, now, "Sending");
       } else if (is("BUSY") && phase == Request) {
@@ -303,7 +341,7 @@ struct SerenityPet {
       lastReply = now;
       char out[80];
       const char* suffix = "";
-      if (!strcmp(verb, "ACK")) suffix = "|S1";
+      if (!strcmp(verb, "ACK")) suffix = species() >= 512 ? "|S1|L1" : species() >= 256 ? "|S1|A1" : "|S1";
       if (!strcmp(verb, "RETURN")) suffix = mode == 'C' ? "|C" : "|M";
       snprintf(out, sizeof out, "LFG1|%s|%u|%u%s%s", verb, t, id, suffix,
                cancelled && !strcmp(verb, "RETURN") ? "|CANCEL1" : "");
@@ -352,8 +390,11 @@ struct SerenityPet {
         if (n > 9 && !strcmp(f[9], "H1"))
           PetColour::extension(strstr(msg, "|H1|"), guestTraits.body, guestTraits.scales, guestTraits.eyes);
         guestSpecies = 0;
+        bool hasSpecies = false;
         for (unsigned i = 9; i < n; ++i) {
-          if (!strcmp(f[i], "S1") && (i + 1 >= n || !number(f[i + 1], guestSpecies))) return false;
+          if (strcmp(f[i], "S1")) continue;
+          if (hasSpecies || i+1 >= n || !number(f[i+1],guestSpecies) || guestSpecies > 65535) return false;
+          hasSpecies = true;
         }
         visitor = Present;
         guestDue = now;

@@ -57,3 +57,12 @@ if profile not in ("standard", "compact"):
 if profile == "compact":
     projenv.ProcessUnFlags("-D ENV_INCLUDE_VL53L0X=1 -D ENV_INCLUDE_BME680=1")
     projenv.Append(CPPDEFINES=["SERENITY_COMPACT"])
+
+# Select a pet catalogue without changing the board identifier or flash layout.
+# These numeric values correspond to Animals.h. Only project sources use them.
+pet_sets = ("max", "water", "air", "land", "dx")
+pet_set = os.getenv("BAPHOMET_PETS", "max").lower()
+if pet_set not in pet_sets:
+    raise ValueError("BAPHOMET_PETS must be one of " + ", ".join(pet_sets))
+if pet_set != "max":
+    projenv.Append(CPPDEFINES=[("BAPHOMET_PET_SET", pet_sets.index(pet_set))])

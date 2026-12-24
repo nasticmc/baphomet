@@ -349,6 +349,8 @@ bool MyMesh::handleWebApi(bool is_post, const char* op, const char* query, const
       char a[20] = {};
       queryValue(query, "action", a, sizeof(a));
       uint8_t k[32];
+      uint32_t value;
+      bool numeric = body_len && body_len <= 3 && strlen(body) == body_len && pet.number(body, value);
       if (!strcmp(a,"enable")) s.enabled=1;
       else if (!s.enabled) { error(j,status,409,"Enable the pet first"); return true; }
       else if (!strcmp(a,"disable") && pet.phase==pet.Home && pet.visitor!=pet.Present && pet.visitor!=pet.Reserved)
@@ -357,6 +359,18 @@ bool MyMesh::handleWebApi(bool is_post, const char* op, const char* query, const
       else if (!strcmp(a,"close")) s.hosting=0;
       else if (!strcmp(a,"feed") && !pet.sleeping && pet.visible()) pet.feed();
       else if (!strcmp(a,"clean")) s.dirt=0;
+      else if (!strcmp(a,"species") && numeric && pet.selectAnimal(value, esp_random())) {}
+      else if (pet.phase == pet.Home && numeric && PetColour::valid(value) &&
+               (!strcmp(a,"body") || !strcmp(a,"scales") || !strcmp(a,"eyes"))) {
+        if (!strcmp(a,"body")) {
+          s.traits.body = value;
+          if (value != 6) s.colour = PetColour::fallback(value);
+        } else if (!strcmp(a,"scales")) s.traits.scales = value;
+        else s.traits.eyes = value;
+      }
+      else if (!strcmp(a,"randomColours") && pet.phase == pet.Home) {
+        pet.randomColours(esp_random());
+      }
       else if (!strcmp(a,"colour") && pet.phase==pet.Home) pet.changeColour();
       else if (!strcmp(a,"visit") && pet.phase==pet.Home && !pet.sleeping && s.age>=5 &&
                body_len==64 && mesh::Utils::fromHex(k,32,body) && lookupContactByPubKey(k,32) &&
@@ -371,15 +385,22 @@ bool MyMesh::handleWebApi(bool is_post, const char* op, const char* query, const
       else {error(j,status,409,"Action unavailable in current pet state");return true;}
       pet.dirty=true;
     }
+    char tile[129] = {}, guestTile[129] = {};
+    if (pet.species()) mesh::Utils::toHex(tile, animals::lookup(pet.species()).pixels, 64);
+    if (pet.visitor == pet.Present && pet.guestAnimal())
+      mesh::Utils::toHex(guestTile, animals::lookup(pet.guestAnimal()).pixels, 64);
     snprintf(reply,reply_size,
       "{\"enabled\":%u,\"host\":%u,\"age\":%u,\"food\":%u,\"happy\":%u,\"dirt\":%u,"
       "\"colour\":%u,\"stage\":\"%s\",\"status\":\"%s\",\"sleep\":%u,\"phase\":%u,\"guest\":%u,\"generation\":%u,"
       "\"pending\":%u,\"canBreed\":%u,\"canHatch\":%u,\"genes\":[%u,%u,%u],\"visitorGenes\":[%u,%u,%u],"
-      "\"guestStage\":%u,\"guestColour\":%u,\"returning\":%u,\"events\":%u}",
+      "\"guestStage\":%u,\"guestColour\":%u,\"returning\":%u,\"events\":%u,"
+      "\"edition\":%u,\"species\":%u,\"savedSpecies\":%u,\"guestSpecies\":%u,\"canChange\":%u,"
+      "\"tile\":\"%s\",\"guestTile\":\"%s\"}",
       s.enabled,s.hosting,s.age,s.food,s.happy,s.dirt,s.colour,pet.life(),pet.result,
       pet.sleeping,pet.phase,pet.visitor==pet.Present,s.generation,s.pending,pet.canBreed(),pet.canHatch(),
       pet.body(),s.traits.scales,s.traits.eyes,pet.guestTraits.body,pet.guestTraits.scales,pet.guestTraits.eyes,
-      pet.guestStage,pet.guestColour,pet.returnPending(millis()),s.events);
+      pet.guestStage,pet.guestColour,pet.returnPending(millis()),s.events,
+      animals::edition,pet.species(),s.species,pet.guestAnimal(),pet.canChange(),tile,guestTile);
     return true;
   }
 #endif

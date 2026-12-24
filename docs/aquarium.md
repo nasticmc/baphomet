@@ -10,11 +10,33 @@ Choose the exact board, memory and screen variant. T-Deck and T-Deck Plus use th
 - First installation over USB — use the corresponding USB image when supplied ending in `-merged.bin` at address `0x0` on ESP32-S3. Full flashing can replace partitions and data. Never upload a merged file through OTA. Follow Serenity’s local build guide for USB details.
 - Check the region and radio preset before transmitting. To return to stock, use the matching official Serenity OTA image.
 
-## Raise a fish
+## Animal editions
+
+**Max** is the default build. It combines the [LoRagotchi DX-Pro](https://github.com/DarkButterfly85/LoRagotchi-DX/blob/4dbc01ff7997d329a622bc221a303974c3637bb0/docs/dxpro.md) species catalogue with Baphomet’s own artwork, controls and storage. All sets work offline.
+
+| Edition | Animals | Default for new saves |
+| --- | ---: | --- |
+| Max | 76 | Tropical fish |
+| Water | 15 | Tropical fish |
+| Air | 18 | Eagle |
+| Land | 43 | Dog |
+| DX | 1 | Tropical fish |
+
+See [building pet editions](local-builds.md#animal-editions) for individual firmware choices. Max lets you switch between all three habitats without reflashing.
+
+- **Web companion** — Open Aquarium and enable the pet. Under Appearance choose a habitat, select an animal and press **Apply animal**. Mystery egg chooses randomly from that habitat. Pick **All habitats** for a random choice across the entire catalogue. Selection preserves age and care. A hatched pet changes immediately.
+- **Radio** — Open **Choose animal** below the tank. Select a habitat and then a species. A single-set build opens the species list directly. Choose **Back** to cancel. T-Deck users can press **0** to open the picker. Classic DX has one animal and skips the picker.
+- **Colour** — Use Change colour, Markings, Eyes and Surprise colours on the device. In the browser select a body part and use the slider to apply one of 240 hues. Monochrome screens use patterns. Colour choices still travel with the pet to compatible displays.
+- **Safety** — Finish visits and hatch any pending egg before changing species. Switching to firmware without the saved species shows that edition’s default while preserving the original choice. Return to Max to restore it. Applying another animal explicitly replaces the saved choice. Breeding requires the stored species to be available.
+- **Upgrading** — Versions 1 and 2 of Baphomet's pet save migrate to version 3 as tropical fish, preserving existing traits, eggs and progress. Older firmware cannot read version 3. Downgrading may overwrite the pet. This format is specific to Baphomet.
+
+[View all 76 animal sprites](./_assets/animal-catalogue.png)
+
+## Raise a pet
 
 1. Open the device web companion and choose **Aquarium → Enable pet**. Set a web password first on shared networks. By default Baphomet allows access without a password. The radio owns the fish, so all browsers see the same state.
 2. Choose **Show clock** and a nonzero screen timeout to see the aquarium when idle. Screen-off and night settings still take priority.
-3. The egg hatches after five minutes of enabled uptime. Expect Young at one hour, Adult at six hours and Elder at three days. The fish continues aging with the display off. It does not die or age during power loss. Progress checkpoints every five minutes with additional writes after actions. Allow several seconds for settings to save. The original Aquarium settings migrate on first boot. Back up before switching firmware. The browser settings export does not include the pet.
+3. The egg hatches after five minutes of enabled uptime. Expect Young at one hour, Adult at six hours and Elder at three days. The pet continues aging with the display off. It does not die or age during power loss. Progress checkpoints every five minutes with additional writes after actions. Allow several seconds for settings to save. The original Aquarium settings migrate on first boot. Back up before switching firmware. The browser settings export does not include the pet.
 4. Feed, clean and change colour through the controls. Every ten incoming direct or channel messages earns a meal while home and awake. Sleeping hours are 21:00 to 07:00 at the radio’s local time. Check the time zone if travel is locked. Without a valid clock the fish stays awake.
 
 ## Radio controls
@@ -22,17 +44,18 @@ Choose the exact board, memory and screen variant. T-Deck and T-Deck Plus use th
 With the pet enabled, the aquarium is the first page after startup. Advance one page for the usual home screen or Chats. If the pet is off, the radio starts on that screen instead. You can still open the tank with the idle clock off. To turn the pet off, use **Aquarium → Disable pet** in the web companion.
 
 - **ThinkNode M5** — After the first eight seconds of startup, hold button 2 for one second to switch between the tank and home. If the pet is disabled, hold the main button on Enable pet to start. A short press of button 2 still controls the light, a double press requests a full refresh and a triple press switches off the screen.
-- **Single-button controls including M5** — Hold the main button on the tank or idle clock to open care controls. The selected action appears below the fish. Tap to advance, double-tap to go back, hold to select and triple-tap to leave the menu. For other input layouts use the browser for care.
-- **T-Deck and T-Deck Plus** — Choose **Tank** in the top bar or **Aquarium** from quick settings. Tap **Enable Aquarium** if needed. Tap the arrows below the fish or roll up and down to browse actions. Tap the centre, click the trackball or press Enter to select. Number keys 1–9 run actions directly. Roll sideways to switch tabs. Backspace returns to Chats.
+- **Single-button controls including M5** — Hold the main button on the tank or idle clock to open care controls. The selected action appears below the pet. Tap to advance, double-tap to go back, hold to select and triple-tap to leave the menu. For other input layouts use the browser for care.
+- **T-Deck and T-Deck Plus** — Choose **Tank** in the top bar or **Aquarium** from quick settings. Tap **Enable Aquarium** if needed. Tap the arrows below the pet or roll up and down to browse actions. Tap the centre, click the trackball or press Enter to select. Number keys 1–9 run actions directly. Roll sideways to switch tabs. Backspace returns to Chats.
 
 ### T-Deck controls
 
 | Keys | Actions |
 | --- | --- |
+| 0 | Choose an animal in Max, Air, Land or Water. |
 | 1–3 | Feed, clean the tank or change colour. |
-| 4–5 | Cycle through saved chat contacts, then visit the displayed destination or recall your fish. |
+| 4–5 | Cycle through saved chat contacts, then visit the displayed destination or recall your pet. |
 | 6–7 | Allow or stop new visits, or send the current guest home. |
-| 8–9 | Breed eligible adults. After the visitor leaves, press 9 twice within eight seconds to retire the current fish and hatch its successor. |
+| 8–9 | Breed eligible adults. After the visitor leaves, press 9 twice within eight seconds to retire the current pet and hatch its successor. |
 
 The animated tank uses the same pet as the web page. The radio switches to its usual idle display after the configured timeout.
 
@@ -59,19 +82,21 @@ More frequent updates use more power and may leave faint outlines. In **Settings
 
 ## Raising another generation
 
-Host an adult tropical fish while your own adult or elder is home. Choose Breed to save one egg. Body, scale and eye colours are inherited using the DX colour rules. After the guest returns, Retire and hatch permanently replaces the current pet with the next generation. Confirm only if you are ready to retire the parent. On the radio repeat the selection within eight seconds. The new egg follows the usual five-minute hatch cycle.
+Host an adult of the same species while your adult or elder is home. Choose Breed to save one egg. Body, scale and eye colours are inherited using the DX colour rules. After the guest returns, Retire and hatch permanently replaces the current pet with the next generation. Confirm only if you are ready to retire the parent. On the radio repeat the selection within eight seconds. The new egg follows the usual five-minute hatch cycle.
 
 ## Visit another device
 
-Use matching MeshCore radio settings. Exchange adverts and add each radio to the other’s contacts. Choose a destination in the Aquarium control and select Visit once the fish has hatched. A visit sends the node name, fish identifier, life stage and appearance to the recipient. Hosting is off initially. **Allow visitors** accepts one visiting fish at a time. The local fish can travel while hosting.
+Use matching MeshCore radio settings. Exchange adverts and add each radio to the other’s contacts. Choose a destination in the Aquarium control and select Visit once the fish has hatched. A visit sends the node name, fish identifier, life stage and appearance to the recipient. Hosting is off initially. **Allow visitors** accepts one visiting pet at a time. The local pet can travel while hosting.
 
-- **LoRagotchi-DX** — Wait for Visiting. Use Recall to bring the fish back. Test the opposite direction by allowing visitors in Baphomet and starting the visit from DX.
+- **LoRagotchi-DX** — Wait for Visiting. Use Recall to bring the pet back. Test the opposite direction by allowing visitors in Baphomet and starting the visit from DX.
 - **LoRagotchi-Aquarium** — Connect the desktop application to a separate LoRagotchi-RX running its normal USB, BLE or bridge setup. Visit that RX contact from Baphomet. RX holds the original for about four seconds before starting its return. Allow for mesh delays. “Aquarium saved a copy” confirms RX storage. Check the desktop roster separately to confirm sync. The copy can remain after the original comes home. Baphomet acts as the visiting DX peer and does not replace the RX adapter.
-- **Recovery** — A busy host declines the request. Lost replies trigger bounded retries. If a visit remains unconfirmed, retry Recall. Use Recover locally only when the peer cannot return the fish. Restarting clears visits as in classic DX. A remote copy may remain. Guest reservations expire after five minutes and a guest stays until its return is acknowledged or the radio restarts.
+- **Recovery** — A busy host declines the request. Lost replies trigger bounded retries. If a visit remains unconfirmed, retry Recall. Use Recover locally only when the peer cannot return the pet. Restarting clears visits as in classic DX. A remote copy may remain. Guest reservations expire after five minutes and a guest stays until its return is acknowledged or the radio restarts.
 
 ## Validation and limits
 
-Host tests use the DX handlers from flackrat/LoRagotchi-DX 28ae9d4 and DarkButterfly85/LoRagotchi-DX 4dbc01ff, DrToxic/LoRagotchi-RX 9980ac2 and DrToxic/LoRagotchi-Aquarium 59127cc. They substitute in-memory messages and pipes for physical transport. The implementation supports tropical fish, classic visits, extended H1 colours, S1 species identification and RX snapshot sharing. Other species appear as fish and cannot breed here. The separate Air, Water and Land editions, external LEG1 egg adoption, DX rewards and native USB RX transport are outside this build.
+Host tests use the DX handlers from flackrat/LoRagotchi-DX 28ae9d4 and DarkButterfly85/LoRagotchi-DX 4dbc01ff, DrToxic/LoRagotchi-RX 9980ac2 and DrToxic/LoRagotchi-Aquarium 59127cc. They substitute in-memory messages and pipes for physical transport. Baphomet supports classic visits, extended H1 colours, S1 species identification and RX snapshot sharing. Air and Land pets send their species to hosts advertising A1 and L1 respectively. The host advertises its active habitat, including in Max. Older receivers and incompatible habitats may show a tropical fish. Unknown incoming IDs display as fish and cannot breed. Species are carried by compatible visits, not by legacy snapshot storage.
+
+These are Baphomet builds with original 16 × 16 animal sprites and a separate high-resolution M5 fish. The animations differ from upstream. External LEG1 egg adoption, DX rewards, upstream 3D scenes and native USB RX transport are outside this build.
 
 Run from the Baphomet checkout with the three source checkouts available locally.
 

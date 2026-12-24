@@ -6,15 +6,26 @@ namespace deck_tank {
 // The scene occupies rows 42..124 of the landscape display. Only the UI loop draws it.
 template<class Canvas>
 void scene(Canvas& g, const SerenityPet& fish, uint32_t frame, uint32_t sinceFeed) {
-  for (int i = 0; i < 10; ++i) g.fillRect(0, 42 + i*8, 320, 8, 0x040e - i*0x41);
-  g.fillRect(0, 120, 320, 5, 0xb488);
-  for (int i = 0; i < 32; ++i) g.fillRect((i*73)%317, 120 + i%4, 3, 1, 0xff36);
-  for (int x : {8, 17, 27, 289, 302, 311}) {
-    for (int j = 0; j < 4 + x%6; ++j) {
-      int offset = ((j + frame/4 + x)%6);
-      g.fillRect(x + (offset > 3 ? 6-offset : offset), 116-j*4, 4, 5, j%2 ? 0x36d2 : 0x2590);
+  unsigned habitat = fish.species() >> 8;
+  if (habitat) {
+    for (int i=0; i<10; ++i) g.fillRect(0,42+i*8,320,8,(habitat == 1 ? 0x3215 : 0x248d)+i*0x841);
+    for (int i=0; i<3; ++i) {
+      int x = 2 + (frame/3+i*100)%280;
+      g.fillRect(x,55+i*7,35,4,0xbefb);
+      g.fillRect(x+8,51+i*7,14,4,0xbefb);
     }
-    g.drawCircle(x + 2, 115 - (frame*2 + x*5)%68, 2 + x%2, 0x9f7f);
+    g.fillRect(0,120,320,5,0x4549);
+  } else {
+    for (int i = 0; i < 10; ++i) g.fillRect(0, 42 + i*8, 320, 8, 0x040e - i*0x41);
+    g.fillRect(0, 120, 320, 5, 0xb488);
+    for (int i = 0; i < 32; ++i) g.fillRect((i*73)%317, 120 + i%4, 3, 1, 0xff36);
+    for (int x : {8, 17, 27, 289, 302, 311}) {
+      for (int j = 0; j < 4 + x%6; ++j) {
+        int offset = ((j + frame/4 + x)%6);
+        g.fillRect(x + (offset > 3 ? 6-offset : offset), 116-j*4, 4, 5, j%2 ? 0x36d2 : 0x2590);
+      }
+      g.drawCircle(x + 2, 115 - (frame*2 + x*5)%68, 2 + x%2, 0x9f7f);
+    }
   }
   for (int i = 0; i < fish.s.dirt; ++i) g.fillCircle(60 + 15*i, 117, 2, 0xbc66);
   auto egg = [&](int x, int y, int r, unsigned age) {
@@ -40,6 +51,20 @@ void scene(Canvas& g, const SerenityPet& fish, uint32_t frame, uint32_t sinceFee
     int x = asleep ? 150 : 50 + (dir == 1 ? t : 440-t);
     int y = guest ? (visiting ? 101 : 61) : 81;
     y += (frame/2)%6 < 3 ? 1 : -1;
+    unsigned id = visiting ? fish.guestAnimal() : fish.species();
+    if (id) {
+      auto data = animals::lookup(id).pixels;
+      if (guest) z = 2;
+      else if (id>=512) y = 120-8*z-int(frame%2);
+      for (int j=0; j<16; ++j) for (int i=0; i<16; ++i) {
+        unsigned ink = animals::pixel(data,i,j);
+        if (!ink) continue;
+        unsigned gene = ink==1 ? body : ink==2 ? traits.scales : traits.eyes;
+        unsigned colour = gene != 6 ? PetColour::rgb565(gene) : ink==3 ? 0x1083 : ink==2 ? 0xffba : 0xffff;
+        g.fillRect(x+dir*(i-8)*z,y+(j-8)*z,z,z,colour);
+      }
+      return;
+    }
     // Two fin positions, a dorsal crest, inherited stripes and a blinking eye.
     static const char* const rows[] = {
       "      fff      ", "     fffff     ", "f   oooooooo   ",

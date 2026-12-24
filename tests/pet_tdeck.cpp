@@ -36,6 +36,16 @@ int main() {
       render(i);
     }
   }
+  for (unsigned id=1; id<=554; ++id) {
+    if (!animals::known(id)) continue;
+    p.s.species = p.guestSpecies = id;
+    for (auto visitor : {p.Empty,p.Present}) {
+      p.visitor = visitor;
+      for (int i=0;i<100;i++) render(i);
+    }
+  }
+  p.s.species = p.guestSpecies = 0;
+  p.visitor = p.Empty;
   p.sleeping = false;
   assert(render(0) != render(1));
   assert(render(1) != render(1,500));

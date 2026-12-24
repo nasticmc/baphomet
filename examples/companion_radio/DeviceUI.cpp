@@ -715,6 +715,7 @@ struct UITask::State {
   void goTab(int t) {
     rememberSelectedConv();
     hatchArmed = 0;
+    picker.close();
     tab = screen = (Screen)t;
     filter[0] = 0;
     if (screen == kContacts) buildContacts();
@@ -973,6 +974,9 @@ struct UITask::State {
 
   // What a setting shows on the right.
 #ifdef SERENITY_PET
+  animals::Picker picker;
+  enum TankAction { Markings = 9, Eyes, Surprise, ChooseAnimal, EnableTank, PrevAction, NextAction };
+  static constexpr int tankCount = animals::edition == 4 ? ChooseAnimal : ChooseAnimal+1;
   uint32_t hatchArmed = 0;
   int petPeer = -1;
   uint8_t petKey[32] = {};
@@ -1016,8 +1020,7 @@ struct UITask::State {
         return pet.sleeping ? "Sleeping" : value_buf;
       case kPetClean: return pet.s.dirt ? "Needs cleaning" : "Clean";
       case kPetColour: {
-        static const char* const names[]={"Coral","Tangerine","Gold","Mint","Lagoon","Orchid"};
-        return names[pet.s.colour];
+        return pet.pigmentName(pet.body());
       }
       case kPetHosting: return pet.s.hosting ? "Open" : "Closed";
       case kPetPeer: {
@@ -1089,14 +1092,14 @@ struct UITask::State {
         petPeer=-1;
         showToast("Add a contact first",kWarn);
       } else if (row==kPetBreed && !sideways) {
-        if (!pet.breed(esp_random())) showToast("Need two adult fish and an empty nest", kWarn);
+        if (!pet.breed(esp_random())) showToast("Same species, adults, empty nest", kWarn);
       } else if (row==kPetHatch && !sideways && pet.canHatch()) {
         if (hatchArmed && millis() - hatchArmed < 8000) {
           pet.hatch(esp_random() | 1, millis());
           hatchArmed = 0;
         } else {
           hatchArmed = millis();
-          showToast("Tap again to retire current fish", kWarn);
+          showToast("Tap again to retire current pet", kWarn);
         }
       } else if (row==kPetReturn && !sideways) {
         if (!pet.returnGuest(millis())) showToast("No guest to return", kWarn);
@@ -1582,16 +1585,36 @@ struct UITask::State {
   void tankAction(int button) {
     // Ignore a stale touch if another client switched the tank on or off.
     if (!pet.s.enabled) {
-      if (button == 9) changeSetting(kPetOn, 1);
+      picker.close();
+      if (button == EnableTank) changeSetting(kPetOn, 1);
       sel[kTank] = 0;
       return;
     }
-    if (button == 10 || button == 11) {
-      handleTank(button == 10 ? TDeckInput::kUp : TDeckInput::kDown);
+    if (button == PrevAction || button == NextAction) {
+      handleTank(button == PrevAction ? TDeckInput::kUp : TDeckInput::kDown);
       return;
     }
-    if (button < 0 || button >= 9) return;
+    if (button < 0 || button >= tankCount) return;
     sel[kTank] = button;
+    if (button >= Markings && button <= Surprise) {
+      picker.close();
+      hatchArmed = 0;
+      if (pet.phase != pet.Home) { showToast("Recall first",kWarn); return; }
+      if (button == Surprise) pet.randomColours(esp_random());
+      else pet.cycleDetail(button == Eyes);
+      return;
+    }
+    if (button == ChooseAnimal) {
+      hatchArmed = 0;
+      if (!pet.canChange()) { picker.close(); showToast("Finish visits and hatch eggs first",kWarn); return; }
+      if (!picker.active()) picker.open(pet.species());
+      else {
+        int choice = picker.select(pet.species());
+        if (choice >= 0) pet.selectAnimal(choice,esp_random());
+      }
+      return;
+    }
+    picker.close();
     int row = tankRow(button);
     if (row != kPetHatch) hatchArmed = 0;
     if (row == kPetHatch && !pet.canHatch()) {
@@ -1611,27 +1634,32 @@ struct UITask::State {
   void handleTank(int ev) {
     int& index = sel[kTank];
     if (ev == TDeckInput::kLeft || ev == TDeckInput::kRight) switchTab(ev == TDeckInput::kLeft ? -1 : 1);
+    else if (ev == TDeckInput::kBackspace && picker.active()) picker.close();
     else if (ev == TDeckInput::kBackspace) goTab(kChats);
     else if (ev == TDeckInput::kUp || ev == TDeckInput::kDown) {
       hatchArmed = 0;
-      index = (index + (ev == TDeckInput::kUp ? 8 : 1)) % 9;
+      int dir = ev == TDeckInput::kUp ? -1 : 1;
+      if (picker.active()) picker.move(dir);
+      else index = (index+tankCount+dir)%tankCount;
     }
-    else if (ev == TDeckInput::kClick || ev == TDeckInput::kEnter) tankAction(pet.s.enabled ? index : 9);
+    else if (ev == TDeckInput::kClick || ev == TDeckInput::kEnter) tankAction(pet.s.enabled ? index : EnableTank);
+    else if (pet.s.enabled && ev == '0' && animals::edition != 4) tankAction(ChooseAnimal);
     else if (pet.s.enabled && ev >= '1' && ev <= '9') tankAction(ev - '1');
   }
 
   void drawTank(Adafruit_GFX& g) {
     drawTabs(g);
     auto button = [&](int x, int y, int w, int id, const char* label) {
-      bool selected = id == 9 || id == sel[kTank];
+      bool selected = id == EnableTank || id == sel[kTank];
       g.fillRoundRect(x, y, w, 28, 5, selected ? kAccent : kSelected);
       drawText(g, kSmall, x + (w - textWidth(kSmall, label))/2, y+18, label, selected ? kBg : kText);
       addHit(x, y, w, 28, kHitTank, id);
     };
     if (!pet.s.enabled) {
+      picker.close();
       drawText(g, kBold, 12, 78, "Aquarium", kAccent);
-      drawText(g, kBody, 12, 104, "Raise a fish and visit other radios.", kText);
-      button(12, 127, 160, 9, "Enable Aquarium");
+      drawText(g, kBody, 12, 104, "Raise a pet and visit other radios.", kText);
+      button(12, 127, 160, EnableTank, "Enable Aquarium");
       return;
     }
     uint32_t nowMs = millis();
@@ -1641,6 +1669,7 @@ struct UITask::State {
              (unsigned long)pet.s.generation);
     drawClipped(g, kSmall, 6, 36, line, 153, kText);
     const char* status = pet.phase == pet.Home && pet.sleeping ? "Sleeping" : pet.result;
+    if (pet.species() && pet.phase == pet.Home && !pet.sleeping) status = animals::lookup(pet.species()).name;
     drawClipped(g, kSmall, 164, 36, status, 150, kAccent);
     if (pet.visitor == pet.Present) {
       drawText(g, kSmall, 42, 85, "Guest", kText);
@@ -1654,13 +1683,20 @@ struct UITask::State {
                             pet.phase == pet.Home ? "Visit" : "Recall",
                             pet.s.hosting ? "Close hosting" : "Allow visitors",
                             "Return guest", "Breed",
-                            hatchArmed && nowMs-hatchArmed < 8000 ? "Confirm retirement" : "Retire and hatch"};
+                            hatchArmed && nowMs-hatchArmed < 8000 ? "Confirm retirement" : "Retire and hatch",
+                            "Markings", "Eyes", "Surprise colours", "Choose animal"};
     const int index = sel[kTank];
-    snprintf(line, sizeof line, "%d / 9    %s", index+1, labels[index]);
-    button(4, 153, 54, 10, "<");
+    if (picker.active()) snprintf(line,sizeof line,"%s",picker.label());
+    else snprintf(line, sizeof line, "%d / %d    %s", index+1, tankCount, labels[index]);
+    button(4, 153, 54, PrevAction, "<");
     button(64, 153, 192, index, line);
-    button(262, 153, 54, 11, ">");
-    drawClipped(g, kBody, 10, 204, settingValue(tankRow(index)), W-20, kText);
+    button(262, 153, 54, NextAction, ">");
+    const char* detail = index < Markings ? settingValue(tankRow(index)) :
+        index == Markings ? pet.pigmentName(pet.s.traits.scales) :
+        index == Eyes ? pet.pigmentName(pet.s.traits.eyes) :
+        index == Surprise ? "Randomise all three colours" : !picker.active() ?
+        animals::lookup(pet.species()).name : picker.group < 0 ? "Choose habitat" : "Choose animal";
+    drawClipped(g, kBody, 10, 204, detail, W-20, kText);
     drawText(g, kSmall, 10, 229, "Roll to browse   Click to use   Keys 1-9", kMuted);
   }
 

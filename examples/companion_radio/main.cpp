@@ -199,7 +199,15 @@ static Preferences* loadPet() {
     if (length == sizeof(SerenityPet::Legacy)) {
       auto& legacy = static_cast<SerenityPet::Legacy&>(saved);
       if (prefs.getBytes("state", &legacy, length) == length && legacy.version == 1) {
-        saved.version = 2;
+        saved.version = 3;
+        saved.species = 0;
+        pet.dirty = true;
+      }
+    } else if (length == sizeof(SerenityPet::SaveV2)) {
+      auto& v2 = static_cast<SerenityPet::SaveV2&>(saved);
+      if (prefs.getBytes("state", &v2, length) == length && v2.version == 2) {
+        saved.version = 3;
+        saved.species = 0;
         pet.dirty = true;
       }
     } else if (length == sizeof(saved) && prefs.getBytes("state", &saved, length) != length) {

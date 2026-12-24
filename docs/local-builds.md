@@ -26,6 +26,19 @@ From the repository folder:
 uv sync
 ```
 
+## Animal editions
+
+The normal command builds Max. To build all five [animal editions](aquarium.md#animal-editions) for one or more boards, run the following after setup. Replace the profile names with the exact targets for your devices.
+
+```bash
+uv run python tools/build-pets.py ThinkNode_M5_companion_radio_web LilyGo_TDeck_companion_radio_web
+uv run python tools/build-pets.py --edition land Heltec_v3_companion_radio_web
+```
+
+Choose `max`, `water`, `air`, `land`, `dx` or `all`. The helper checks the board ID, both OTA slots, the exact animal tiles in the binary and the merged application. Preview a single edition locally with `python3 tools/companion-panel-mock.py --pets air`. Each edition gets a separate folder and SHA256SUMS under `.pio/pets/`. The filenames inside each folder stay identical so older WebUIs recognise the board. Use only a matching non-merged file for OTA. The automatic update channel follows the standard release, so use manual uploads to stay on a particular smaller edition.
+
+For a direct build set the environment variable, for example `BAPHOMET_PETS=air uv run pio run -e ThinkNode_M5_companion_radio_web`. Standard firmware retains the same board identifiers and partitions across editions. A single-set build excludes other sets’ tile data. To edit artwork or the catalogue, install Pillow, run `python3 tools/build-animals.py`, then `python3 tools/build-companion-panel.py` and commit the updated sources and generated headers.
+
 ## Build and flash
 
 Every build is named `<board>_companion_radio_web`. List them:

@@ -21,6 +21,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from animal_catalogue import ANIMALS, PET_EDITIONS, TILES
 from release_version import versions
 
 SERENITY, MESHCORE = versions()
@@ -497,15 +498,35 @@ class Handler(BaseHTTPRequestHandler):
                 data["power"] = dev["radio"]["tx"]
                 return self.send(200, data)
             if op == "pet":
+                edition = dev.get("edition",0)
+                available = [0] if edition == 4 else [i for i in ANIMALS if not edition or i>>8 == edition-1]
                 p = dev.setdefault("pet", dict(enabled=0,host=0,food=60,happy=75,dirt=1,age=15,colour=0,
+                    edition=edition,species=available[0],guestSpecies=0,genes=[0,6,6],
                     stage="Fry",status="Home",sleep=0,phase=0,guest=0,guestColour=4,returning=0,events=8,generation=1,pending=0,canHatch=0,canBreed=0))
                 if post:
                     a = arg("action")
-                    if a in ("enable","disable"): p.update(enabled=int(a=="enable"),host=0)
+                    if a=="enable": p["enabled"]=1
+                    elif not p["enabled"]: return self.send(409,{"error":"Enable the pet first"})
+                    elif a=="disable" and not (p["phase"] or p["guest"]): p.update(enabled=0,host=0)
                     elif a in ("host","close"): p["host"]=int(a=="host")
                     elif a=="feed": p.update(food=min(100,p["food"]+20),happy=min(100,p["happy"]+5))
                     elif a=="clean": p["dirt"]=0
-                    elif a=="colour": p["colour"]=(p["colour"]+1)%6
+                    elif a=="colour":
+                        p["colour"]=(p["colour"]+1)%6
+                        p["genes"][0]=p["colour"]
+                    elif a=="species" and edition!=4 and not (p["phase"] or p["pending"] or p["guest"]):
+                        if not body.isdigit() or len(body)>3: return self.send(409,{"error":"Invalid animal"})
+                        value=int(body)
+                        if 768<=value<=771:
+                            if edition and value!=767+edition: return self.send(409,{"error":"Invalid habitat"})
+                            value=random.choice([i for i in available if value==771 or i>>8==value-768])
+                        if value not in available: return self.send(409,{"error":"Invalid animal"})
+                        p["species"]=value
+                    elif a in ("body","scales","eyes") and not p["phase"] and body.isdigit() and len(body)<=3:
+                        if int(body)==7 or int(body)>247: return self.send(409,{"error":"Invalid colour"})
+                        p["genes"][("body","scales","eyes").index(a)]=int(body)
+                    elif a=="randomColours" and not p["phase"]:
+                        p["genes"]=[random.randrange(8,248) for _ in range(3)]
                     elif a=="breed" and p["canBreed"]: p.update(pending=1,canBreed=0)
                     elif a=="hatch" and p["canHatch"]:
                         p.update(generation=p["generation"]+1,pending=0,canHatch=0,age=0,stage="Egg")
@@ -514,7 +535,14 @@ class Handler(BaseHTTPRequestHandler):
                     elif a=="recover" and p["phase"]==5: p.update(phase=0,status="Recovered")
                     elif a=="recall": p.update(phase=0,status="Returned")
                     else: return self.send(409,{"error":"Unavailable"})
-                return self.send(200,p)
+                shown = p["species"] if p["species"] in available else available[0]
+                guest = p["guestSpecies"] if p["guestSpecies"] in available else 0
+                result = dict(p, species=shown, guestSpecies=guest,
+                         stage=("Baby" if shown else "Fry") if 5<=p["age"]<60 else p["stage"],
+                         savedSpecies=p["species"], tile=TILES[shown].hex() if shown else "",
+                         guestTile=TILES[guest].hex() if guest and p["guest"] else "",
+                         canChange=int(p["enabled"] and not (p["phase"] or p["pending"] or p["guest"])))
+                return self.send(200,result)
             if not post and op == "state":
                 connected = wifi_connected()
                 return self.send(200, {
@@ -691,6 +719,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--pets", choices=PET_EDITIONS, default="max")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--quiet", action="store_true", help="no made-up traffic")
     ap.add_argument("--seed", type=int, help="repeatable made-up data (for screenshots)")
@@ -700,6 +729,7 @@ def main():
     ap.add_argument("--setup-network", action="store_true",
                     help="start with no Wi-Fi saved, on the setup network, with its captive portal")
     args = ap.parse_args()
+    dev["edition"] = PET_EDITIONS.index(args.pets)
     dev["app_connected"] = args.app_connected
     dev["mqtt"]["unlocked"] = args.mqtt
     if args.setup_network:

@@ -202,6 +202,8 @@ When the radio has a previous firmware image recorded by its web updater, **Firm
 
 ## Aquarium
 
+**Appearance** lets you choose an animal, apply a hue to its body, markings or eyes, and randomise colours. [Animal editions](aquarium.md#animal-editions) explains the available sets, mystery eggs and how saved species work across firmware changes.
+
 ![Aquarium page](./_assets/companion_web_aquarium.png)
 
 ![Contacts, with each contact's type, route and when it was last heard](./_assets/companion_web_contacts.png)
@@ -231,7 +233,7 @@ The T-Deck build lets you chat on the T-Deck itself, with its touch screen, keyb
 
 The four tabs are **Tank**, **Chats**, **Contacts** and **Device**, with the clock, battery and Wi-Fi state on the right. The radio starts on Tank when the pet is enabled and Chats otherwise.
 
-- **Tank** opens the live [Aquarium](aquarium.md#radio-controls). Tap the arrows beneath the fish or roll up and down to browse actions. Tap the centre, click or press Enter to select. Keys 1–9 run actions directly. Backspace returns to Chats.
+- **Tank** opens the live [Aquarium](aquarium.md#radio-controls). Tap the arrows beneath the fish or roll up and down to browse actions. Tap the centre, click or press Enter to select. Keys 1–9 run actions directly. Press 0 for the animal picker in multi-animal builds. Backspace returns to Chats.
 - **Device → Settings → Open Aquarium** also opens Tank. To switch the pet off, use **Aquarium → Disable pet** in the web companion.
 - **Quick settings:** hold the trackball down for half a second on any screen, or tap the clock and battery at the top right, for screen brightness, the keyboard light, Aquarium, turning the screen off and the rest of Settings. Roll to choose, roll sideways (or tap **-** and **+**) to change, and hold the trackball again, press Backspace or tap outside to close. A short click acts when the trackball is let go.
 - Elsewhere, tap a tab to go to it and tap anything in a list to open it, or roll the trackball left or right to change tab (one tab a roll), up or down to move through a list, and press it (or Enter) to open what's selected.
