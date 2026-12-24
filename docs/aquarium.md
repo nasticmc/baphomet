@@ -1,6 +1,6 @@
 # Baphomet Aquarium
 
-This guide covers the current source. [The 0.13.0 guide](https://github.com/nasticmc/baphomet/blob/v0.13.0-1.19.0/docs/aquarium.md) describes the published release. Egg adoption, the Guess game, reward timers and depth rendering are newer than 0.13.0.
+Baphomet 0.14.0 adds egg adoption, the Guess game, reward timers and depth rendering. **Downgrading to 0.13.0 can erase your upgraded pet.**
 
 Baphomet includes the pet system in all 56 web profiles. The 20 screenless profiles use the browser. On radios with a display, open the tank on demand or show it in place of the idle clock. The clock and unread count remain visible on companion displays.
 
@@ -9,7 +9,7 @@ Baphomet includes the pet system in all 56 web profiles. The 20 screenless profi
 Choose the exact [board, memory and display variant](companion-web.md#supported-boards) on the [release page](https://github.com/nasticmc/baphomet/releases/latest). T-Deck and T-Deck Plus share an image. Back up the radio identity, channel keys and settings before flashing.
 
 - **Standard Max** — Open **Settings → Firmware → Check for updates**, or manually upload the matching `baphomet-<build>.bin`. Keep power connected during reboot.
-- **Individual editions** — For the M5 or T-Deck, unpack the [0.13.0 pet editions archive](https://raw.githubusercontent.com/nasticmc/baphomet/9f5225be0cc6e9c1f7e1d69290e2260c80564501/baphomet-0.13.0-pet-editions-M5-TDeck.zip) and open the folder for the edition you want. Use its non-merged file for manual upload. The same board filename appears in each folder. Automatic updates return you to Max.
+- **Individual editions** — For the M5 or T-Deck, unpack the [0.14.0 pet editions archive](https://raw.githubusercontent.com/nasticmc/baphomet/pet-builds/baphomet-0.14.0-pet-editions-M5-TDeck.zip) and open the folder for the edition you want. Use its non-merged file for manual upload. The same board filename appears in each folder. Automatic updates return you to Max.
 - **USB installation** — Follow the [flashing guide](local-builds.md). A full flash can replace partitions and data. Use `-merged.bin` only for USB.
 - **Verification** — Download the release checksum file alongside the images or use the checksum file inside the archive. Run `sha256sum --ignore-missing -c SHA256SUMS` from the matching directory and confirm the selected image passes.
 
@@ -31,7 +31,7 @@ See [building pet editions](local-builds.md#animal-editions) for individual firm
 - **Radio** — Open **Choose animal** below the tank. Select a habitat and then a species. A single-set build opens the species list directly. Choose **Back** to cancel. T-Deck users can press **0** to open the picker. Classic DX has one animal and skips the picker.
 - **Colour** — Use Change colour, Markings, Eyes and Surprise colours on the device. In the browser select a body part and use the slider to apply one of 240 hues. Monochrome screens use patterns. Colour choices still travel with the pet to compatible displays.
 - **Safety** — Finish visits and hatch any pending egg before changing species. Switching to firmware without the saved species shows that edition’s default while preserving the original choice. Return to Max to restore it. Applying another animal explicitly replaces the saved choice. Breeding requires the stored species to be available.
-- **Upgrading** — The development build migrates versions 1–3 to version 4, preserving species, traits, pending eggs and progress. Version 4 adds reward timers, display preferences and the last completed adoption receipt. Older firmware cannot read version 3. Downgrading may overwrite the pet. This format is specific to Baphomet.
+- **Upgrading** — Baphomet 0.14.0 migrates versions 1–3 to version 4, preserving species, traits, pending eggs and progress. Version 4 adds reward timers, display preferences and the last completed adoption receipt. Firmware 0.13.0 and earlier cannot read version 4. Downgrading may overwrite the pet. This format is specific to Baphomet.
 
 [View all 76 animal sprites](./_assets/animal-catalogue.png)
 

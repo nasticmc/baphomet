@@ -14,7 +14,7 @@ The device keeps its message history in flash, so it's still there after a resta
 
 [Download prebuilt firmware](https://github.com/nasticmc/baphomet/releases/latest) for your [board profile](#supported-boards). Confirm the memory, partition layout and display variant. For existing installations follow [Updating from GitHub](#updating-from-github). Use the matching `-merged.bin` only for a full USB flash at `0x0`. Back up the radio identity, channel keys and settings beforehand.
 
-Baphomet 0.13.0 includes the Max animal set. [Read about pet save migration](aquarium.md#animal-editions) before upgrading or reverting.
+Baphomet 0.14.0 includes the Max animal set. [Read about pet save migration](aquarium.md#animal-editions) before upgrading or reverting.
 
 ### Build locally
 
@@ -164,7 +164,7 @@ The device can keep its **Baphomet-XXXX** network up all the time, alongside you
 - **Settings → Radio** lets you set up a node from a browser. Pick a regional preset or enter the frequency in MHz, bandwidth in kHz, spreading factor, coding rate and path hash size. Presets use the same list as the T-Deck. They retain your TX power and client repeat choice, and keep the saved path hash size if the preset omits it. Check your local mesh settings, antenna band and legal power limit. On amplified boards, including the Heltec V4, output can exceed the TX power setting.
     - Press **Save radio** and confirm to apply the settings immediately. Wi-Fi stays available if the new settings leave you unable to hear your mesh. **Discard edits** restores the latest saved values before you apply changes.
     - Client repeat only works on frequencies allowed by the firmware. If the new frequency is rejected, turn off client repeat or choose a permitted frequency.
-- **Settings → Firmware** lists the Baphomet and MeshCore versions separately. Release tags put Baphomet first, followed by MeshCore, for example `v0.13.0-1.19.0`.
+- **Settings → Firmware** lists the Baphomet and MeshCore versions separately. Release tags put Baphomet first, followed by MeshCore, for example `v0.14.0-1.19.0`.
 - **Settings → Contacts** shows how many contacts the radio holds and sets which nodes it saves when it hears them advertise (MeshCore's auto-add settings, the same ones the MeshCore app sets):
     - **Only save the kinds of node ticked below**: off, the radio saves every node it hears. On, it saves only the ticked kinds: companions, repeaters, room servers and sensors.
     - **Save nodes heard**: at any distance, only directly, or up to a number of hops away.
@@ -208,7 +208,7 @@ When the radio has a previous firmware image recorded by its web updater, **Firm
 
 ## Aquarium
 
-The current development build adds [care rewards and a guessing game](aquarium.md#rewards-and-guess-game), [egg adoption](aquarium.md#adopt-an-external-egg) and a [depth view](aquarium.md#depth-view). These controls are newer than 0.13.0.
+Baphomet 0.14.0 adds [care rewards and a guessing game](aquarium.md#rewards-and-guess-game), [egg adoption](aquarium.md#adopt-an-external-egg) and a [depth view](aquarium.md#depth-view).
 
 **Appearance** lets you choose an animal, apply a hue to its body, markings or eyes, and randomise colours. [Animal editions](aquarium.md#animal-editions) explains the available sets, mystery eggs and how saved species work across firmware changes.
 
