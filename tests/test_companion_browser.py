@@ -288,3 +288,47 @@ class CompanionBrowserTests(unittest.TestCase):
                     if state["species"]:
                         self.assertEqual(len(state["tile"]),128)
                 page.close()
+
+    def test_egg_adoption_and_game(self):
+        self.addCleanup(self.mock.dev.pop, "pet", None)
+        first = self.mock.CONTACTS[0]
+        self.addCleanup(first.update, name=first["name"])
+        first["name"]="Hatchery 🥚"
+        for touch in (False, True):
+            with self.subTest(touch=touch):
+                with self.mock.lock:
+                    self.mock.dev.pop("pet",None)
+                page=self.browser.new_page(has_touch=touch,is_mobile=touch,
+                    viewport={"width":375 if touch else 1200,"height":800})
+                self.addCleanup(page.close)
+                errors=[]
+                page.on("pageerror",lambda e:errors.append(str(e)))
+                page.set_default_timeout(10000)
+                page.route("https://**/*",lambda route:route.abort())
+                click=page.tap if touch else page.click
+                page.goto(self.base+"/")
+                page.wait_for_selector('.conv[data-key="c:0"]')
+                click("#tabAquarium")
+                click("#petPower")
+                click("#depthView")
+                page.locator("#depthView").filter(has_text="Use depth view").wait_for()
+                click("#guessStart")
+                page.wait_for_selector("#higher")
+                for i in range(5):
+                    with page.expect_response(lambda r:"action=higher" in r.url):
+                        click("#higher")
+                    page.locator("#gameScore").filter(has_text=f"in {i+1} rounds").wait_for()
+                page.wait_for_selector("#guessStart")
+                page.once("dialog",lambda dialog:dialog.dismiss())
+                click('[data-care="adopt"]')
+                self.assertEqual(self.mock.dev["pet"]["adoption"],0)
+                page.once("dialog",lambda dialog:dialog.accept())
+                click('[data-care="adopt"]')
+                page.wait_for_selector('[data-care="cancelEgg"]')
+                self.assertTrue(page.is_disabled("#petPower"))
+                self.assertTrue(page.is_disabled('[data-care="visit"]'))
+                click('[data-care="cancelEgg"]')
+                page.wait_for_selector("#petPower:enabled")
+                self.assertEqual(page.locator("#tank").evaluate("e=>e.scrollWidth<=e.clientWidth"),True)
+                self.assertFalse(errors)
+                page.close()

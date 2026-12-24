@@ -455,7 +455,9 @@ struct SerenityPet {
     if (adoption != Choosing || !selected || !atHome()) return;
     offer.id = id;
     offer.generation = generation;
-    offer.genes = {uint8_t(x),uint8_t(y),uint8_t(z)};
+    offer.genes.body = x;
+    offer.genes.scales = y;
+    offer.genes.eyes = z;
     adoption = Saving;
     nextProbe = now;
     result = "Saving egg";

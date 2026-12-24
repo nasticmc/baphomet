@@ -10,7 +10,7 @@ class PetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / "pet"
-            for source in ("pet_state", "pet_screen", "pet_tdeck"):
+            for source in ("pet_state", "pet_screen", "pet_tdeck", "pet_dx"):
                 for colour in (False, True):
                     with self.subTest(source=source, colour=colour):
                         flags = ["-DPET_COLOR"] if colour else []

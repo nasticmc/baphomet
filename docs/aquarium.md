@@ -1,13 +1,15 @@
 # Baphomet Aquarium
 
-Baphomet includes the pet system in all 57 web profiles. The 20 screenless profiles use the browser. On radios with a display, open the tank on demand or show it in place of the idle clock. The clock and unread count remain visible on companion displays.
+This guide covers the current source. [The 0.13.0 guide](https://github.com/nasticmc/baphomet/blob/v0.13.0-1.19.0/docs/aquarium.md) describes the published release. Egg adoption, the Guess game, reward timers and depth rendering are newer than 0.13.0.
+
+Baphomet includes the pet system in all 56 web profiles. The 20 screenless profiles use the browser. On radios with a display, open the tank on demand or show it in place of the idle clock. The clock and unread count remain visible on companion displays.
 
 ## Install
 
 Choose the exact [board, memory and display variant](companion-web.md#supported-boards) on the [release page](https://github.com/nasticmc/baphomet/releases/latest). T-Deck and T-Deck Plus share an image. Back up the radio identity, channel keys and settings before flashing.
 
 - **Standard Max** — Open **Settings → Firmware → Check for updates**, or manually upload the matching `baphomet-<build>.bin`. Keep power connected during reboot.
-- **Individual editions** — For the M5 or T-Deck, unpack the pet editions archive and open the folder for the edition you want. Use its non-merged file for manual upload. The same board filename appears in each folder. Automatic updates return you to Max.
+- **Individual editions** — For the M5 or T-Deck, unpack the [0.13.0 pet editions archive](https://raw.githubusercontent.com/nasticmc/baphomet/9f5225be0cc6e9c1f7e1d69290e2260c80564501/baphomet-0.13.0-pet-editions-M5-TDeck.zip) and open the folder for the edition you want. Use its non-merged file for manual upload. The same board filename appears in each folder. Automatic updates return you to Max.
 - **USB installation** — Follow the [flashing guide](local-builds.md). A full flash can replace partitions and data. Use `-merged.bin` only for USB.
 - **Verification** — Download the release checksum file alongside the images or use the checksum file inside the archive. Run `sha256sum --ignore-missing -c SHA256SUMS` from the matching directory and confirm the selected image passes.
 
@@ -29,7 +31,7 @@ See [building pet editions](local-builds.md#animal-editions) for individual firm
 - **Radio** — Open **Choose animal** below the tank. Select a habitat and then a species. A single-set build opens the species list directly. Choose **Back** to cancel. T-Deck users can press **0** to open the picker. Classic DX has one animal and skips the picker.
 - **Colour** — Use Change colour, Markings, Eyes and Surprise colours on the device. In the browser select a body part and use the slider to apply one of 240 hues. Monochrome screens use patterns. Colour choices still travel with the pet to compatible displays.
 - **Safety** — Finish visits and hatch any pending egg before changing species. Switching to firmware without the saved species shows that edition’s default while preserving the original choice. Return to Max to restore it. Applying another animal explicitly replaces the saved choice. Breeding requires the stored species to be available.
-- **Upgrading** — Versions 1 and 2 of Baphomet's pet save migrate to version 3 as tropical fish, preserving existing traits, eggs and progress. Older firmware cannot read version 3. Downgrading may overwrite the pet. This format is specific to Baphomet.
+- **Upgrading** — The development build migrates versions 1–3 to version 4, preserving species, traits, pending eggs and progress. Version 4 adds reward timers, display preferences and the last completed adoption receipt. Older firmware cannot read version 3. Downgrading may overwrite the pet. This format is specific to Baphomet.
 
 [View all 76 animal sprites](./_assets/animal-catalogue.png)
 
@@ -38,7 +40,25 @@ See [building pet editions](local-builds.md#animal-editions) for individual firm
 1. Open the device web companion and choose **Aquarium → Enable pet**. Set a web password first on shared networks. By default Baphomet allows access without a password. The radio owns the fish, so all browsers see the same state.
 2. Choose **Show clock** and a nonzero screen timeout to see the aquarium when idle. Screen-off and night settings still take priority.
 3. The egg hatches after five minutes of enabled uptime. Expect Young at one hour, Adult at six hours and Elder at three days. The pet continues aging with the display off. It does not die or age during power loss. Progress checkpoints every five minutes with additional writes after actions. Allow several seconds for settings to save. The original Aquarium settings migrate on first boot. Back up before switching firmware. The browser settings export does not include the pet.
-4. Feed, clean and change colour through the controls. Every ten incoming direct or channel messages earns a meal while home and awake. Sleeping hours are 21:00 to 07:00 at the radio’s local time. Check the time zone if travel is locked. Without a valid clock the fish stays awake.
+4. Feed, clean and change colour through the controls. Every ten mesh events can earn a meal while the hatched pet is home and awake. Sleeping hours are 21:00 to 07:00 at the radio’s local time. Check the time zone if travel is locked. Without a valid clock the fish stays awake.
+
+## Rewards and Guess game
+
+Incoming messages, new contacts and matched outgoing acknowledgements count towards meals. Each tenth event offers a meal. Missed opportunities during sleep or cooldown do not accumulate.
+
+- The first credited meal adds three happiness points and schedules waste 30–90 seconds later. Manual feeding can still replenish food during the hour before the next bonus.
+- Every 30 awake minutes subtracts one point plus one per piece of waste, up to four points total. Cleaning a dirty tank earns three points.
+- A confirmed community return with the exact `C|AQUARIUM1` marker can earn five points every six powered-on hours. This limit persists across generations.
+- Start **Guess game** on the device or in the browser. Choose **Higher** or **Lower** for each of five rounds. Correct guesses earn one point each. On a single-button radio, tap to switch choices and hold to submit. Happiness caps at 100.
+
+## Adopt an external egg
+
+Adoption requires a compatible sender implementing [LEG1](https://github.com/DarkButterfly85/LoRagotchi-DX/blob/4dbc01ff7997d329a622bc221a303974c3637bb0/EGG-ADOPTION.md). An ordinary visit or an unmodified RX does not offer eggs. The egg symbol is a discovery hint. Choose a sender you trust.
+
+1. Save the sender as a chat companion with 🥚 in its advertised name. Bring your pet and any visitors home and hatch any pending egg first.
+2. In **Aquarium → Adopt an egg**, select the contact, choose **Connect** and confirm. On the radio, cycle to the contact with **Next destination** or **Next contact**, then choose **Adopt egg** twice within eight seconds.
+3. When the radio displays **Choose egg in app**, select the egg in the sender’s app. The two-minute window starts when you connect. You can cancel until saving begins. If the sender never responds, your current pet stays intact.
+4. A valid egg permanently replaces the current pet. The radio preserves the species because LEG1 carries the generation and colour genes only. The five-minute hatch timer starts over. The radio sends **SAVED** only after reading back the new save and receipt. If the response is lost, the sender can repeat the identical transfer after a reboot.
 
 ## Radio controls
 
@@ -59,6 +79,12 @@ With the pet enabled, the aquarium is the first page after startup. Advance one 
 | 8–9 | Breed eligible adults. After the visitor leaves, press 9 twice within eight seconds to retire the current pet and hatch its successor. |
 
 The animated tank uses the same pet as the web page. The radio switches to its usual idle display after the configured timeout.
+
+### Depth view
+
+On T-Deck cycle to **Depth view** or **Pixel view** under the tank. In the browser, use the switch beside **Appearance** for Water animals. Both share the radio’s preference. Tropical fish vary with the marking colour. Blowfish use a rounded body. Other water animals keep their silhouettes with animated shading. Monochrome radios retain their high-contrast sprites.
+
+![Simulated T-Deck views of three tropical fish variants and a blowfish](./_assets/animal-depth.png)
 
 ### Display motion
 
@@ -97,7 +123,7 @@ Use matching MeshCore radio settings. Exchange adverts and add each radio to the
 
 Host tests use the DX handlers from flackrat/LoRagotchi-DX 28ae9d4 and DarkButterfly85/LoRagotchi-DX 4dbc01ff, DrToxic/LoRagotchi-RX 9980ac2 and DrToxic/LoRagotchi-Aquarium 59127cc. They substitute in-memory messages and pipes for physical transport. Baphomet supports classic visits, extended H1 colours, S1 species identification and RX snapshot sharing. Air and Land pets send their species to hosts advertising A1 and L1 respectively. The host advertises its active habitat, including in Max. Older receivers and incompatible habitats may show a tropical fish. Unknown incoming IDs display as fish and cannot breed. Species are carried by compatible visits, not by legacy snapshot storage.
 
-These are Baphomet builds with original 16 × 16 animal sprites and a separate high-resolution M5 fish. The animations differ from upstream. External LEG1 egg adoption, DX rewards, upstream 3D scenes and native USB RX transport are outside this build.
+These are Baphomet builds with original 16 × 16 animal sprites and a separate high-resolution M5 fish. The animations differ from upstream. LEG1 adoption has been tested with simulated sender messages and storage failures. Physical transfers remain unverified. Native USB RX is a separate receiver role. Use a dedicated LoRagotchi-RX for the desktop Aquarium.
 
 Run from the Baphomet checkout with the three source checkouts available locally.
 
