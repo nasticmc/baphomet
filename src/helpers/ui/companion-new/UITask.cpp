@@ -1254,11 +1254,7 @@ bool UITask::isButtonPressed() const {
 
 void UITask::renderSleepClock() {
   if (_sleeping && (int32_t)(millis() - _next_refresh) < 0) return;
-#ifdef SERENITY_PET
-  _next_refresh = millis() + (pet.s.enabled && !_display->isEink() ? 250 : 1000);
-#else
   _next_refresh = millis() + 1000;
-#endif
   const uint32_t now = rtc_clock.getCurrentTime();
   const uint32_t local = now + (int32_t)(_node_prefs->tz_offset * 3600.0f);
   const bool paper = _display->isEink();
@@ -1267,7 +1263,7 @@ void UITask::renderSleepClock() {
 #ifdef SERENITY_PET
   // Check the clock each second, but touch the panel only when a frame is due.
   // An independent uptime counter also animates radios without a valid RTC.
-  const uint32_t frame = pet.s.enabled ? millis() / tankInterval(paper, true, step) : UINT32_MAX;
+  const uint32_t frame = pet.s.enabled ? (now >= 1735689600UL ? minute : millis() / tankInterval(paper, true, step)) : UINT32_MAX;
   if (_sleeping && minute == _clockMinute && frame == _idleTankFrame) return;
   _idleTankFrame = frame;
 #else

@@ -4,6 +4,10 @@ Baphomet 0.14.0 adds egg adoption, the Guess game, reward timers and depth rende
 
 Baphomet includes the pet system in all 56 web profiles. The 20 screenless profiles use the browser. On radios with a display, open the tank on demand or show it in place of the idle clock. The clock and unread count remain visible on companion displays.
 
+## Development build after 0.14.0
+
+The updated catalogue, power settings and display timings below apply to the development build. [0.14.0 aquarium guide](https://github.com/nasticmc/baphomet/blob/v0.14.0-1.19.0/docs/aquarium.md) covers the published firmware.
+
 ## Install
 
 Choose the exact [board, memory and display variant](companion-web.md#supported-boards) on the [release page](https://github.com/nasticmc/baphomet/releases/latest). T-Deck and T-Deck Plus share an image. Back up the radio identity, channel keys and settings before flashing.
@@ -92,8 +96,12 @@ On T-Deck cycle to **Depth view** or **Pixel view** under the tank. In the brows
 | --- | --- | --- |
 | ThinkNode M5 | The egg rocks, bubbles rise, and fish turn, blink and change their tail position. Visitors face the resident. | The same scene moves more slowly. |
 | Heltec E213, E290 and Wireless Paper | Compact swimming fish, moving bubbles and a rocking egg. | Slower steps on the same layout. |
-| OLED and compact LCD | Four frames per second. Food is the left meter, happiness the right. Colour drivers show inherited colours. | Same motion while the clock is visible. |
-| T-Deck and T-Deck Plus | The interactive Tank has its own controls and animations. | The compact animation scales up to the colour screen. |
+| OLED and compact LCD | Four frames per second while awake, one every two seconds while the pet sleeps. Food is the left meter, happiness the right. Colour drivers show inherited colours. | One scheduled frame per minute with the clock. |
+| T-Deck and T-Deck Plus | Depth mode for water animals runs at up to 12.5 frames per second. After 30 seconds without input, animation slows to one frame per second. | The compact animation scales up to the colour screen. |
+
+The WebUI caches the current pet, visitor and terrain. Switching tabs or hiding the browser pauses aquarium polling and animation. The system reduced-motion preference keeps the scene still between state updates.
+
+For battery testing, compare the same board on 0.14.0 and the development build. Match brightness, Wi-Fi signal and power setting, screen timeout and mesh traffic. Measure average current over at least 15 minutes each with the display off, showing the idle clock and showing the open tank. Repeat with [Wi-Fi power saving](companion-web.md#wi-fi-power-saving) set to Balanced and check chat latency and missed packets. Scheduled redraws and timer counts alone cannot predict battery life.
 
 These simulations use the firmware renderer. The M5 preview speeds up motion and shows only the tank area. Both previews compress growth and visiting into a few seconds.
 
@@ -103,7 +111,7 @@ These simulations use the firmware renderer. The M5 preview speeds up motion and
 
 The M5 egg starts cracking after two minutes and opens further at four. The fish hatches after five minutes, grows through three sizes and closes its eye when asleep.
 
-E-paper advances about every four seconds on the open page and every 30 seconds during sleep or idle display. An idle clock interval above one minute also slows the idle animation to that interval. Incoming messages, clock changes and full refreshes can cause extra redraws. Motion uses uptime even before the clock syncs.
+E-paper advances about every four seconds on the open page and every 30 seconds while the pet sleeps on that page. The idle tank advances once per minute. An idle clock interval above one minute also slows the idle animation to that interval. Incoming messages, clock changes and full refreshes can cause extra redraws. Motion uses uptime even before the clock syncs.
 
 More frequent updates use more power and may leave faint outlines. In **Settings → Display**, use **Partial updates per full refresh** to set how often the panel clears. Zero disables periodic clearing. On the M5, double-press button 2 for a manual refresh. For minimum idle activity select **Turn screen off**.
 

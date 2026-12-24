@@ -236,6 +236,17 @@ struct SerenityPet {
   void activity() {
     if (s.enabled && ++s.events % 10 == 0 && !s.mealMs) feed();
   }
+  // Care uses elapsed time. Never defer a transfer or a pending save.
+  bool serviceDue(uint32_t now) const {
+    if (dirty || now-careClock >= 1000) return true;
+    if (!s.enabled) return false;
+    if (adoption == Saving || (adoption == Probing && probes < 4 && int32_t(now-nextProbe) >= 0)) return true;
+    if (visitor == Reserved && int32_t(now-expiry) >= 0) return true;
+    if (visitor == Present && int32_t(now-guestDue) >= 0 &&
+        (returning ? returnAttempts < 4 : !arrivedAck && arrivalAttempts < 4)) return true;
+    return (phase == Request || phase == Commit || phase == Recall) &&
+           (int32_t(now-due) >= 0 || int32_t(now-deadline) >= 0);
+  }
   void tick(uint32_t now, uint32_t utc, int offset) {
     auto asleep = [&](uint32_t secondsAgo) {
       if (utc < 1735689600UL) return false;

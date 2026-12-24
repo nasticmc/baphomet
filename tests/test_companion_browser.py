@@ -258,6 +258,66 @@ class CompanionBrowserTests(unittest.TestCase):
                 self.assertFalse(errors)
                 page.close()
 
+    def test_wifi_power(self):
+        self.addCleanup(self.mock.dev.pop, "powerSave", None)
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.set_default_timeout(8000)
+        page.route("https://**/*", lambda route: route.abort())
+        page.goto(self.base + "/")
+        page.click("#tabSettings")
+        page.wait_for_function("document.querySelector('#wifiPower').value==='min'")
+        for level in ("max", "none", "min"):
+            with page.expect_response(lambda r: "op=wifi-power" in r.url):
+                page.select_option("#wifiPower", level)
+            self.assertEqual(self.mock.dev["powerSave"], level)
+            page.reload()
+            page.click("#tabSettings")
+            page.wait_for_function("v=>document.querySelector('#wifiPower').value===v", arg=level)
+
+    def test_aquarium_idle_and_sprite_cache(self):
+        self.mock.dev.pop("pet", None)
+        self.addCleanup(self.mock.dev.pop, "pet", None)
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.set_default_timeout(8000)
+        page.route("https://**/*", lambda route: route.abort())
+        page.add_init_script("""
+          const start = window.setInterval, stop = window.clearInterval;
+          window.framesDue = new Set();
+          window.setInterval = function(fn,ms,...args) {
+            const id = start(fn,ms,...args);
+            if (ms===100) framesDue.add(id);
+            return id;
+          };
+          window.clearInterval = function(id) { framesDue.delete(id); stop(id); };
+          const draw = CanvasRenderingContext2D.prototype.drawImage;
+          window.sprites = new Set();
+          window.blits = 0;
+          CanvasRenderingContext2D.prototype.drawImage = function(image,...args) {
+            if (this.canvas.id==="reef" && image.width===54) {
+              sprites.add(image); blits++;
+            }
+            return draw.call(this,image,...args);
+          };
+        """)
+        page.goto(self.base + "/")
+        page.wait_for_selector('.conv[data-key="c:0"]')
+        self.assertEqual(page.evaluate("framesDue.size"), 0)
+        with page.expect_response(lambda r: "op=pet" in r.url):
+            page.click("#tabAquarium")
+        with self.mock.lock:
+            self.mock.dev["pet"].update(species=554, age=420)
+        page.click("#petPower")
+        page.wait_for_function("blits>=4")
+        self.assertEqual(page.evaluate("[framesDue.size,sprites.size]"), [1, 1])
+        page.emulate_media(reduced_motion="reduce")
+        page.wait_for_function("framesDue.size===0")
+        page.emulate_media(reduced_motion="no-preference")
+        page.wait_for_function("framesDue.size===1")
+        page.click("#tabChats")
+        self.assertEqual(page.evaluate("framesDue.size"), 0)
+
     def test_animal_edition_controls(self):
         self.addCleanup(self.mock.dev.pop, "edition", None)
         self.addCleanup(self.mock.dev.pop, "pet", None)

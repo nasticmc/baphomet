@@ -7,9 +7,9 @@
 
 // E-paper moves in discrete steps. Preserve longer user-selected idle clock intervals.
 inline uint32_t tankInterval(bool paper, bool idle, unsigned clockStep = 1) {
-  if (!paper) return 250;
+  if (!paper) return idle ? 60000 : pet.sleeping ? 2000 : 250;
   if (idle && clockStep > 1) return clockStep * 60000UL;
-  return idle || pet.sleeping ? 30000 : 4000;
+  return idle ? 60000 : pet.sleeping ? 30000 : 4000;
 }
 
 inline void drawAnimal(DisplayDriver& d, bool guest, int cx, int cy, int scale, bool left) {
@@ -17,7 +17,7 @@ inline void drawAnimal(DisplayDriver& d, bool guest, int cx, int cy, int scale, 
   if (!tile) return;
 #ifdef PET_COLOR
   auto& traits = guest ? pet.guestTraits : pet.s.traits;
-  unsigned body = guest ? traits.body : pet.body();
+  const PetColour::Palette palette(guest ? traits.body : pet.body(), traits.scales, traits.eyes);
 #endif
   for (int y=0; y<16; ++y) for (int x=0; x<16; ++x) {
     auto ink = animals::pixel(tile,x,y);
@@ -25,13 +25,12 @@ inline void drawAnimal(DisplayDriver& d, bool guest, int cx, int cy, int scale, 
     int px = cx+((left ? 15-x : x)-8)*scale, py = cy+(y-8)*scale;
 #ifdef PET_COLOR
     if (!d.isEink()) {
-      unsigned gene = ink == 1 ? body : ink == 2 ? traits.scales : traits.eyes;
-      d.setColor(gene != 6 ? PetColour::rgb565(gene) : ink == 3 ? 0x1083 : ink == 2 ? 0xffba : 0xffff);
+      d.setColor(palette.inks[ink]);
     } else
 #endif
     {
       // Keep thin wings and tentacles connected even at one pixel per cell.
-      if (ink == 3 && animals::pixel(tile,x>0 ? x-1 : x,y) == 1) continue;
+      if (ink == 3) continue;
       if (ink == 2 && scale > 1) {
         for (int row=0; row<scale; row+=2) d.fillRect(px,py+row,scale,1);
         continue;

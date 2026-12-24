@@ -344,14 +344,18 @@ bool NetworkService::setWifiPowerSave(const char* mode) {
     return true;
   }
 
+  const auto previous = _prefs.wifi_powersave;
   _prefs.wifi_powersave = next_mode;
-  bool ok = savePrefs();
+  if (!savePrefs()) {
+    _prefs.wifi_powersave = previous;
+    return false;
+  }
 #if defined(ESP_PLATFORM)
   if (_wifi_started) {
     WiFi.setSleep(toEspPowerSave(_prefs.wifi_powersave));
   }
 #endif
-  return ok;
+  return true;
 }
 
 const char* NetworkService::getWifiPowerSave() const {

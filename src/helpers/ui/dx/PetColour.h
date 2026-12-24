@@ -38,6 +38,18 @@ inline uint16_t rgb565(uint8_t value) {
   }
   return (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
 }
+// Mix each inherited colour once per sprite. Retain a light muzzle and dark
+// pupils even when the three genes happen to match.
+struct Palette {
+  uint16_t inks[4];
+  Palette(unsigned body, unsigned marks, unsigned eyes) {
+    inks[0] = 0;
+    inks[1] = body == 6 ? 0xffff : rgb565(body);
+    inks[2] = marks == 6 ? 0xffba : ((rgb565(marks) >> 1) & 0x7bef) + 0x7bef;
+    inks[3] = eyes == 6 ? 0x1083 : ((rgb565(eyes) >> 1) & 0x7bef);
+  }
+};
+
 inline uint8_t inherit(uint8_t a, uint8_t b, unsigned sample) {
   sample %= 241;
   // Mono is not a hue. A mixed pair chooses one parent; solo/identical stays exact.

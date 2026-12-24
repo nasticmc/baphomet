@@ -112,7 +112,8 @@ void FarscapeWeb::begin(FILESYSTEM* fs, MyMesh* mesh, const char* legacy_ssid, c
     _tz_minutes = (int)(_mesh->getNodePrefs()->tz_offset * 60);
   }
 
-  _network.begin(fs, 0, legacy_ssid, legacy_pwd);
+  // New installations use DTIM modem sleep. Stored preferences take precedence.
+  _network.begin(fs, legacy_ssid && *legacy_ssid ? 0 : 1, legacy_ssid, legacy_pwd);
   char ap_ssid[24];
   snprintf(ap_ssid, sizeof(ap_ssid), "Baphomet-%02X%02X", self_pub_key[0], self_pub_key[1]);
   _network.setSetupApSsid(ap_ssid);

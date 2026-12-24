@@ -128,19 +128,21 @@ void scene(Canvas& g, const SerenityPet& fish, uint32_t frame, uint32_t sinceFee
     }
     if (id) {
       auto data = animals::lookup(id).pixels;
+      const PetColour::Palette palette(body,traits.scales,traits.eyes);
+      const float tail = fish.s.depth && id<15 && !asleep ? sinf(motion*.4f)*.4f : 0;
       if (guest) z = 2;
       else if (id>=512) y = 120-8*z-int(frame%2);
       for (int j=0; j<16; ++j) for (int i=0; i<16; ++i) {
         unsigned ink = animals::pixel(data,i,j);
         if (!ink) continue;
-        unsigned gene = ink==1 ? body : ink==2 ? traits.scales : traits.eyes;
-        unsigned colour = gene != 6 ? PetColour::rgb565(gene) : ink==3 ? 0x1083 : ink==2 ? 0xffba : 0xffff;
-        int wave = 0;
-        if (fish.s.depth && id<15) {
-          if (ink!=3) colour = shade(colour,156-j*5-abs(i-8)*3);
-          if (i<5 && !asleep) wave = int(sinf(motion*.4f)*(5-i)*.4f);
-        }
-        g.fillRect(x+dir*(i-8)*z,y+(j-8)*z+wave,z,z,colour);
+        unsigned colour = palette.inks[ink];
+        if (ink != 3) colour = shade(colour,fish.s.depth && id<15 ?
+            156-j*5-abs(i-8)*3 : j==15 || !animals::pixel(data,i,j+1) ? 94 : 136-j*2);
+        const int py = y+(j-8)*z+(i<5 ? int(tail*(5-i)) : 0);
+        const int px = x+dir*(i-8)*z;
+        g.fillRect(px,py,z,z,colour);
+        if (ink==3 && z>=3 && j && animals::pixel(data,i,j-1)!=3)
+          g.fillRect(px,py,1,1,0xffff);
       }
       return;
     }

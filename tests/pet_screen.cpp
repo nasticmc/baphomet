@@ -133,8 +133,8 @@ int main() {
   pet.sleeping = true;
   checkStage(360, pet_art::asleep);
   pet.sleeping = false;
-  assert(tankInterval(true, false) == 4000 && tankInterval(false, true) == 250);
-  assert(tankInterval(true, true) == 30000 && tankInterval(true, true, 5) == 300000);
+  assert(tankInterval(true, false) == 4000 && tankInterval(false, true) == 60000);
+  assert(tankInterval(true, true) == 60000 && tankInterval(true, true, 5) == 300000);
   Screen e213(125,61,true), e290(148,64,true);
   for (auto d : {&m5, &e213, &e290, &oled, &deck}) {
     auto signature = [&](unsigned ms, bool idle) {

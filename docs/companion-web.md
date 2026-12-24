@@ -107,6 +107,12 @@ None of these builds has been tested on hardware yet. They all compile, except t
 
 If the saved Wi-Fi can't be reached for a minute, the setup network opens again so you can fix it. Turn that off with **Open a setup network when Wi-Fi can't connect** in Settings, or `set setup.ap off` from the CLI.
 
+### Wi-Fi power saving
+
+In the development build after 0.14.0, open **Settings → Wi-Fi → Wi-Fi power saving**. New installations start on **Balanced**. Upgrades retain the saved preference. **Off** keeps the Wi-Fi modem awake. **Balanced** lets it sleep between router delivery intervals. **Maximum** requests longer sleep and can delay incoming updates or affect multicast discovery. Use Balanced or Off if the connection becomes unreliable.
+
+This setting applies to the Wi-Fi station. It leaves LoRa reception enabled. Running the setup access point continuously can limit savings.
+
 ### On the radio display
 
 The home screen shows **Setup 192.168.4.1** when the setup network is active and the radio hasn't joined Wi-Fi. Once connected, it shows the radio's address on your network. **Wi-Fi offline** means neither address is available.

@@ -489,6 +489,10 @@ nav button[aria-pressed=true]{background:var(--active)}
         <div class="row"><label class="check"><input type="checkbox" id="setupAp"> Open a setup network when Wi-Fi can't connect</label></div>
         <p class="note">After switching networks, find the radio on your router. If it cannot connect, use the setup network.</p>
         <div class="out-line" id="wifiOut"></div>
+        <div class="row"><label for="wifiPower">Wi-Fi power saving</label>
+          <select id="wifiPower"><option value="none">Off</option><option value="min">Balanced</option><option value="max">Maximum</option></select></div>
+        <p class="note">Applies when connected to a router. Maximum can delay chat updates. LoRa stays active.</p>
+        <div class="out-line" role="status" id="powerOut"></div>
         <h4>Setup network</h4>
         <div class="row"><label class="check"><input type="checkbox" id="apAlways"> Keep it on, even when Wi-Fi works</label></div>
         <div class="row indent"><label for="apPwd">Setup password</label><input id="apPwd" type="password" maxlength="63" autocomplete="new-password" placeholder="8 to 63 characters"><button class="primary" id="saveAp">Save</button></div>
@@ -1933,6 +1937,7 @@ nav button[aria-pressed=true]{background:var(--active)}
     $("wifiInfo").textContent = w.connected ? "Connected to " + w.ssid + " at http://" + w.ip + "/."
       : w.ssid ? "Trying to connect to " + w.ssid + "." + (w.setupNetwork ? " The setup network is open." : "")
       : "No network set." + (w.setupNetwork ? " You're on the setup network." : "");
+    if(!$("wifiPower").disabled)$("wifiPower").value=w.powerSave || "none";
     var ssid=$("wifiSsid");
     if (ssid.value===ssid.defaultValue) ssid.value=w.ssid;
     ssid.defaultValue=w.ssid;
@@ -2085,6 +2090,18 @@ nav button[aria-pressed=true]{background:var(--active)}
   });
   $("advertZero").addEventListener("click", function () { show("deviceOut", apiJson("advert", { flood: 0 }, "").then(function () { return "Advert sent to nearby nodes"; })).catch(function () {}); });
   $("advertFlood").addEventListener("click", function () { show("deviceOut", apiJson("advert", { flood: 1 }, "").then(function () { return "Advert sent across the mesh"; })).catch(function () {}); });
+  $("wifiPower").onchange=function(){
+    var select=this, value=select.value, out=$("powerOut");
+    select.disabled=true;
+    out.textContent="Saving…";
+    apiJson("wifi-power",{mode:select.selectedIndex},"").then(function(){
+      state.wifi.powerSave=value;
+      out.textContent="Wi-Fi power setting saved.";
+    }).catch(function(e){
+      select.value=state.wifi.powerSave || "none";
+      out.textContent=e.message;
+    }).finally(function(){select.disabled=false;});
+  };
   $("saveWifi").addEventListener("click", function () {
     var ssid = $("wifiSsid").value.trim(), pwd = $("wifiPwd").value;
     if (!ssid) { $("wifiOut").textContent = "Enter the network name."; return; }
@@ -2354,6 +2371,7 @@ nav button[aria-pressed=true]{background:var(--active)}
   // ---------- tabs
 
   var fishState, petBusy = false, lastPeers = "";
+  var tropicalTile = "0000000000000000000000000000000000405900016459051565591755655957556559555565595d156559150164590500405900000000000000000000000000";
   var animalNames = [["Tropical fish", "Blowfish", "Shark", "Dolphin", "Whale", "Seal", "Shrimp", "Squid", "Lobster", "Crab", "Octopus", "Jellyfish", "Shell-dweller", "Sea star", "Anglerfish"], ["Eagle", "Bird", "Owl", "Duck", "Swan", "Penguin", "Parrot", "Flamingo", "Peacock", "Turkey", "Rooster", "Dove", "Bat", "Honeybee", "Butterfly", "Fly", "Worm", "Bug"], ["Dog", "Cat", "Horse", "Cow", "Elephant", "Pig", "Ram", "Sheep", "Goat", "Giraffe", "Kangaroo", "Llama", "Deer", "Mouse", "Hamster", "Rabbit", "Hedgehog", "Koala", "Panda", "Sloth", "Otter", "Skunk", "Badger", "Hippo", "Rhino", "Camel", "Bactrian camel", "Bison", "Frog", "Crocodile", "Lizard", "Turtle", "Snake", "Unicorn", "Dragon", "Griffin", "Phoenix", "Sauropod", "T-Rex", "Wolf", "Fox", "Bear", "Kitsune"]];
   var habitats = ["Water","Air","Land"];
   function animalName(id) { return animalNames[id>>8][id&255]; }
@@ -2386,12 +2404,79 @@ nav button[aria-pressed=true]{background:var(--active)}
       p.edition===4?"Classic DX": "Changing animals keeps age and care. Mystery egg picks a random animal.";
     $("petTint").disabled=!!p.phase;
   }
+  var reefTimer, petTimer, reefSprites=[], seabed, grass=[];
+  var stillReef=window.matchMedia("(prefers-reduced-motion: reduce)");
+  function scheduleReef() {
+    clearInterval(reefTimer);
+    clearInterval(petTimer);
+    reefTimer=petTimer=null;
+    if(document.hidden || $("aquarium").classList.contains("hidden"))return;
+    petTimer=setInterval(function(){updatePet();},5000);
+    if(fishState && fishState.enabled && !stillReef.matches)
+      reefTimer=setInterval(paintFish,fishState.sleep && !fishState.guest?1000:100);
+  }
+  // Keep just the resident and guest. Rasterise their markings once per appearance.
+  function sprite(slot,tile,inks,depth) {
+    var key=tile+inks.join("|")+depth, item=reefSprites[slot];
+    if(item && item.key===key)return item.image;
+    var image=document.createElement("canvas");
+    image.width=image.height=54;
+    var pen=image.getContext("2d"), data=[];
+    for(var j=0;j<64;j++){
+      var bits=parseInt(tile.slice(2*j,2*j+2),16);
+      for(var b=0;b<4;b++,bits>>=2)data.push(bits&3);
+    }
+    data.forEach(function(ink,k){
+      if(!ink)return;
+      pen.fillStyle="#092235";
+      pen.fillRect(k%16*3+1,(k>>4)*3+1,7,7);
+    });
+    data.forEach(function(ink,k){
+      if(!ink)return;
+      var x=k%16*3+3, y=(k>>4)*3+3;
+      pen.fillStyle=inks[ink];
+      pen.fillRect(x,y,3,3);
+      if(ink===3){
+        pen.fillStyle="#0a1c38";
+        pen.fillRect(x,y+1,3,2);
+        pen.fillStyle="#fff";
+        pen.fillRect(x,y,1,1);
+      }else{
+        pen.fillStyle=!data[k-16]?"#ffffff77":!data[k+16]?"#0b1c4866":
+          depth?"rgba(0,20,45,"+(y/140)+")":ink===2?"#fff5cc66":"#ffffff00";
+        pen.fillRect(x,y,3,3);
+      }
+    });
+    reefSprites[slot]={key:key,image:image};
+    return image;
+  }
+  function drawFloor(c,land,t) {
+    if(!seabed || seabed.land!==land){
+      seabed=document.createElement("canvas");
+      seabed.width=600;seabed.height=20;seabed.land=land;
+      var pen=seabed.getContext("2d");
+      grass=[];
+      for(var x=0;x<600;x+=5){
+        var y=8+Math.round(4*Math.sin(x/50)+2*Math.cos(x/9));
+        pen.fillStyle=land?"#24634e":"#153449";pen.fillRect(x,y,5,20);
+        pen.fillStyle=land?"#90ca65":x%3?"#44738a":"#548f95";pen.fillRect(x,y,5,3);
+        if(x%110<15)grass.push([x,y+124]);
+      }
+    }
+    c.drawImage(seabed,0,124);
+    grass.forEach(function(stem){
+      var x=stem[0];
+      c.fillStyle=x%2?"#228679":"#45b396";
+      for(var j=0;j<5+(x%7);j++)
+        c.fillRect(x+Math.round(4*Math.sin(j/3+t+x)),stem[1]-4*(j+1),4,4);
+    });
+  }
   function paintFish() {
     if (!fishState || !fishState.enabled || document.hidden || !$("tank").offsetWidth) return;
     var p = fishState, c = $("reef").getContext("2d"), t = Date.now()/1000;
     c.clearRect(0,0,600,144);
     var habitat=p.species>>8;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) t=2;
+    if (stillReef.matches) t=2;
     if(habitat){
       var sky=c.createLinearGradient(0,0,0,144);
       sky.addColorStop(0,habitat===1?"#34498a":"#245568");
@@ -2408,23 +2493,13 @@ nav button[aria-pressed=true]{background:var(--active)}
       c.beginPath(); c.arc(i*39,148-(i*53+t*17)%157,2+i%4,0,7); c.stroke();
     }
     }
-    for (var x=0; x<600; x+=5) {
-      var floor=132+Math.round(4*Math.sin(x/50)+2*Math.cos(x/9));
-      c.fillStyle=habitat?"#24634e":"#153449"; c.fillRect(x,floor,5,16);
-      c.fillStyle=habitat?"#90ca65":x%3?"#44738a":"#548f95"; c.fillRect(x,floor,5,3);
-      if (x%110<15) {
-        for (var j=0;j<5+(x%7);j++) {
-          c.fillStyle=x%2?"#228679":"#45b396";
-          c.fillRect(x+Math.round(4*Math.sin(j/3+t+x)),floor-4*(j+1),4,4);
-        }
-      }
-    }
+    drawFloor(c,!!habitat,t);
     function pigment(n, fallback) {
       if(n===6 || n==null)return fallback;
       if(n>=8)return "hsl("+((n-8)*1.5)+",85%,57%)";
       return ["#ff6055","#ff9326","#facf3d","#52d69c","#2dd1ed","#d986fe"][n];
     }
-    function swim(y,genes,phase,adult,tile,id) {
+    function swim(y,genes,phase,adult,tile,id,visiting) {
       var a=t/4+phase, x=300+220*Math.sin(a), size=adult?7:4;
       if(p.depth && id<=1){
         var kind=id===1?3:genes[1]%3, ry=kind===1?12:17, rx=kind===3?19:kind===2?21:28;
@@ -2447,35 +2522,13 @@ nav button[aria-pressed=true]{background:var(--active)}
         c.fillStyle=pigment(genes[2],"#0a2639");c.beginPath();c.arc(rx*.62,-3,3,0,7);c.fill();
         c.restore();return;
       }
-      if(tile){
-        size=adult?(p.guest?4:6):3;
-        if(id>=512 && !p.guest)y=130-size*8;
-        c.save();c.translate(Math.round(x),Math.round(y+Math.sin(5*a)*3));
-        c.scale(Math.cos(a)<0?-size:size,size);
-        var inks=["",pigment(genes[0],"#f3f7ff"),pigment(genes[1],"#ffe4a9"),pigment(genes[2],"#102036")];
-        for(var j=0;j<64;j++){
-          var bits=parseInt(tile.slice(2*j,2*j+2),16);
-          for(var b=0;b<4;b++,bits>>=2)if(bits&3){
-            var u=j%4*4+b-8, v=(j>>2)-8;
-            c.fillStyle=inks[bits&3]; c.fillRect(u,v,1.02,1.02);
-            if(p.depth && id<15){
-              c.fillStyle=v<0?"rgba(255,255,255,"+(-v/24)+")":"rgba(0,20,45,"+(v/16)+")";
-              c.fillRect(u,v,1.02,1.02);
-            }
-          }
-        }
-        c.restore();return;
-      }
-      c.save(); c.translate(x,y+4*Math.sin(3*a)); c.scale(Math.cos(a)<0?-size:size,size);
-      var rows=["      ###    "," #  #######  "," ## #####o## "," ########### "," ## ######## "," #  #######  ","      ###    "];
-      rows.forEach(function(row,j){
-        for(var i=0;i<row.length;i++){
-          if(row[i]===" " || (i===1 && Math.floor(t*4)%2 && (j===1 || j===5)))continue;
-          c.fillStyle=row[i]==="o"?pigment(genes[2],"#0a2639"):
-            (i===5 || i===7) && j>=2 && j<=4?pigment(genes[1],"#ffe4a9"):pigment(genes[0],"#ddf5fa");
-          c.fillRect(i-6,j-3,1.04,1.04);
-        }
-      });
+      size=adult?(p.guest?4:6):3;
+      if(id>=512 && !p.guest)y=130-size*8;
+      c.save();c.translate(Math.round(x),Math.round(y+Math.sin(5*a)*3));
+      c.scale(Math.cos(a)<0?-size:size,size);
+      var inks=["",pigment(genes[0],"#f3f7ff"),pigment(genes[1],"#ffe4a9"),pigment(genes[2],"#102036")];
+      c.imageSmoothingEnabled=false;
+      c.drawImage(sprite(visiting?1:0,tile||tropicalTile,inks,p.depth && id<15),-9,-9,18,18);
       c.restore();
     }
     function egg(x,y) {
@@ -2486,7 +2539,7 @@ nav button[aria-pressed=true]{background:var(--active)}
       if(p.age<5)egg(300,102);
       else swim(p.guest?36:66,p.genes || [p.colour,6,6],p.sleep?-t/4:0,p.age>=360,p.tile,p.species);
     }
-    if(p.guest)swim(95,p.visitorGenes || [p.guestColour,6,6],3,p.guestStage>=2,p.guestTile,p.guestSpecies);
+    if(p.guest)swim(95,p.visitorGenes || [p.guestColour,6,6],3,p.guestStage>=2,p.guestTile,p.guestSpecies,true);
     if(p.pending)egg(530,108);
   }
   function updatePet(action,value) {
@@ -2497,7 +2550,9 @@ nav button[aria-pressed=true]{background:var(--active)}
     }
     petBusy=true;
     apiJson("pet", action?{action:action}:null,action?(value || (action==="species"?$("animalKind").value:action==="adopt"?$("eggPeer").value:action==="visit"?$("petPeer").value:action==="hatch"?"retire":"1")):undefined).then(function(p){
+      var reschedule=!fishState || fishState.enabled!==p.enabled || fishState.sleep!==p.sleep || fishState.guest!==p.guest;
       fishState=p;
+      if(reschedule)scheduleReef();
       $("petPower").disabled=$("petHost").disabled=!!p.adoption;
       $("petWelcome").hidden=!!p.enabled;
       showAnimals(p);
@@ -2565,8 +2620,11 @@ nav button[aria-pressed=true]{background:var(--active)}
     loadContacts();
     updatePet();
   });
-  setInterval(function(){updatePet();},5000);
-  setInterval(paintFish,100);
+  document.addEventListener("visibilitychange",function(){
+    scheduleReef();
+    if(!document.hidden)updatePet();
+  });
+  if(stillReef.addListener)stillReef.addListener(function(){scheduleReef();paintFish();});
 
   // Passive diagnostics. Keep the short traffic series in this browser only.
   var diagLast, diagBusy = false, diagSamples = [], diagReport = "";
@@ -2713,6 +2771,7 @@ nav button[aria-pressed=true]{background:var(--active)}
       $(t).classList.toggle("hidden", t !== name);
       $("tab" + t.charAt(0).toUpperCase() + t.slice(1)).setAttribute("aria-pressed", t === name ? "true" : "false");
     });
+    scheduleReef();
     if (name === "settings") markSetting();
     if (name === "contacts") { renderContacts(); loadContacts(); }
     if (name === "chats" && current) loadDraft(CH);

@@ -579,6 +579,7 @@ bool MyMesh::handleWebApi(bool is_post, const char* op, const char* query, const
     NetworkService& net = farscape.network();
     j.raw(","); j.key("wifi"); j.raw("{");
     j.key("ssid"); j.str(net.getWifiSSID());
+    j.raw(","); j.key("powerSave"); j.str(net.getWifiPowerSave());
     j.raw(","); j.key("connected"); j.boolean(net.isWifiConnected());
     j.raw(","); j.key("ip"); j.str(net.isWifiConnected() ? WiFi.localIP().toString().c_str() : "");
     j.raw(","); j.key("setupNetwork"); j.boolean(net.isSetupApActive());
@@ -794,6 +795,18 @@ bool MyMesh::handleWebApi(bool is_post, const char* op, const char* query, const
     return false;
   }
 
+  if (!strcmp(op, "wifi-power")) {
+    int mode;
+    static const char* const modes[] = {"none", "min", "max"};
+    if (!radioInt(query, "mode", 0, 2, mode)) {
+      error(j, status, 400, "Invalid Wi-Fi power mode");
+    } else if (!farscape.network().setWifiPowerSave(modes[mode])) {
+      error(j, status, 500, "Could not save Wi-Fi power mode");
+    } else {
+      j.raw("{\"ok\":true}");
+    }
+    return true;
+  }
   if (strcmp(op, "rollback") == 0) {
     const auto* previous = recovery::previous();
     if (!previous || body_len != strlen(SERENITY_BUILD) || memcmp(body, SERENITY_BUILD, body_len) ||

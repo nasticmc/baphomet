@@ -2606,8 +2606,12 @@ void UITask::loop() {
       s.dirty = true;
     }
   }
-  if (s.screen == kTank && !s.quick && s.awake() && now_ms - s.last_render >= (pet.s.enabled ? (pet.s.depth && pet.species()<15 ? 40U : 150U) : 1000U))
-    s.dirty = true;
+  if (s.screen == kTank && !s.quick && s.awake()) {
+    // Keep input-driven redraws immediate. Only pace the background animation.
+    const bool resting = now_ms - s.last_input >= 30000 || (pet.sleeping && pet.visitor != pet.Present);
+    const unsigned interval = !pet.s.enabled || resting ? 1000 : pet.s.depth && pet.species()<15 ? 80 : 150;
+    if (now_ms - s.last_render >= interval) s.dirty = true;
+  }
   if (s.dirty && s.awake() && millis() - s.last_render >= kFrameMs) {
     static bool firstFrame = true;
     if (firstFrame) TDeckBoot::mark("first UI render");

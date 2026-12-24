@@ -20,6 +20,26 @@ struct Storage {
 
 int main() {
   static_assert(sizeof(SerenityPet::SaveV3)==40,"0.13.0 save layout");
+  SerenityPet quiet;
+  quiet.s.enabled = 1;
+  quiet.careClock = UINT32_MAX - 499;
+  unsigned calls = 0;
+  for (unsigned i=1; i<=60000; ++i) {
+    uint32_t now = UINT32_MAX - 499 + i;
+    if (quiet.serviceDue(now)) {
+      quiet.tick(now,0,0);
+      ++calls;
+    }
+  }
+  assert(calls == 60);
+  quiet.dirty = true;
+  assert(quiet.serviceDue(quiet.careClock));
+  quiet.dirty = false;
+  quiet.visitor = quiet.Reserved;
+  assert(quiet.serviceDue(quiet.careClock));
+  quiet.visitor = quiet.Empty;
+  quiet.adoption = quiet.Saving;
+  assert(quiet.serviceDue(quiet.careClock));
   SerenityPet p;
   p.s.enabled=1;
   p.s.age=400;

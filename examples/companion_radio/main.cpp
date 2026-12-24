@@ -453,6 +453,7 @@ static void petLoop() {
   auto* prefs = loadPet();
   if (!prefs) return;
   uint32_t now = millis();
+  if (!pet.serviceDue(now)) return;
   pet.tick(now, rtc_clock.getCurrentTime(), the_mesh.farscape.tzMinutes());
   if (pet.s.enabled) {
     auto sendPet = [](const uint8_t* key, const char* msg) {
@@ -491,6 +492,9 @@ void loop() {
   if (!the_mesh.hasPendingWork()) {
 #if defined(NRF52_PLATFORM)
     board.sleep(0); // nrf ignores seconds param, sleeps whenever possible
+#elif defined(ARDUINO_ARCH_ESP32) && defined(SERENITY_PET)
+    // Give the idle task a turn between receive checks. Leave the radio listening.
+    delay(2);
 #endif
   }
 

@@ -497,6 +497,11 @@ class Handler(BaseHTTPRequestHandler):
                 data.update({k: dev["radio"][k] for k in ("freq","bw","sf","cr","hash","repeat")})
                 data["power"] = dev["radio"]["tx"]
                 return self.send(200, data)
+            if post and op == "wifi-power":
+                if arg("mode") not in ("0","1","2"):
+                    return self.send(400,{"error":"Invalid Wi-Fi power mode"})
+                dev["powerSave"] = ("none","min","max")[int(arg("mode"))]
+                return self.send(200,{"ok":True})
             if op == "pet":
                 edition = dev.get("edition",0)
                 available = [0] if edition == 4 else [i for i in ANIMALS if not edition or i>>8 == edition-1]
@@ -567,7 +572,7 @@ class Handler(BaseHTTPRequestHandler):
                     "away": dev["away"], "lastReply": dev["lastReply"],
                     "screenInvert": dev.get("screenInvert", 0), "screenOff": dev.get("screenOff", 0),
                     "serenityVersion": SERENITY, "radio": dev["radio"],
-                    "wifi": {"ssid": dev["ssid"], "connected": connected, "ip": "192.168.1.50" if connected else "",
+                    "wifi": {"powerSave": dev.get("powerSave","min"), "ssid": dev["ssid"], "connected": connected, "ip": "192.168.1.50" if connected else "",
                              "setupNetwork": setup_network_up(),
                              "setupNetworkAllowed": dev["setup_allowed"], "apName": "Baphomet-" + dev["key"][:4].upper(),
                              "apAlways": dev["ap_always"], "apPassword": len(dev["ap_pwd"]) >= 8},
