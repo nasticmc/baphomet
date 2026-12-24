@@ -6,7 +6,7 @@
 
 // Main-loop only. Keep a peer's key rather than trusting a contact index after a sync.
 class PetMenu {
-  enum Item { Feed, Clean, Colour, Hosting, Peer, Travel, Return, Breed, Hatch, Markings, Eyes, Surprise, Animal, Back, Enable };
+  enum Item { Feed, Clean, Colour, Hosting, Peer, Travel, Return, Breed, Hatch, Markings, Eyes, Surprise, Higher, Lower, Adopt, Animal, Back, Enable };
   animals::Picker picker;
   uint32_t armed = 0;
   int item = Back, peer = -1;
@@ -55,7 +55,7 @@ class PetMenu {
       else {
         const int count = Back + 1;
         int dir = event == BUTTON_EVENT_DOUBLE_CLICK ? -1 : 1;
-        do { item = (item + count + dir) % count; } while (item == Animal && animals::edition == 4);
+        do { item = (item + count + dir) % count; } while ((item == Animal && animals::edition == 4) || (item == Lower && !pet.playing()));
       }
       return;
     }
@@ -72,7 +72,25 @@ class PetMenu {
       return;
     }
     if (!pet.s.enabled) { item = Enable; return; }
+    if (pet.adoption != pet.Idle) {
+      if (item == Adopt) pet.cancelAdoption();
+      else notice = pet.result;
+      return;
+    }
     switch (item) {
+      case Higher:
+      case Lower:
+        if (!pet.play(pet.playing() ? (item == Higher ? 1 : -1) : 0,esp_random())) notice = "Wait for wake";
+        break;
+      case Adopt: {
+        auto c = peer < 0 ? nullptr : mesh.lookupContactByPubKey(key,32);
+        if (!c || c->type != ADV_TYPE_CHAT || !strstr(c->name,"🥚")) notice = "Pick egg contact";
+        else if (armed && millis()-armed<8000) {
+          armed = 0;
+          if (!pet.beginAdoption(key,millis(),esp_random(),esp_random())) notice = "Visit or egg active";
+        } else { armed=millis(); notice="Replace? Hold again"; }
+        break;
+      }
       case Markings:
       case Eyes:
       case Surprise:
@@ -88,7 +106,7 @@ class PetMenu {
         if (!pet.visible() || pet.sleeping) notice = "Away or asleep";
         else pet.feed();
         break;
-      case Clean: pet.s.dirt = 0; pet.dirty = true; break;
+      case Clean: pet.clean(); break;
       case Colour:
         if (pet.phase != pet.Home) { notice = "Recall first"; break; }
         pet.changeColour();
@@ -131,7 +149,9 @@ class PetMenu {
     const char* actions[] = {"Feed", "Clean", "Change colour",
       pet.s.hosting ? "Close hosting" : "Allow visitors", "Next destination",
       pet.phase == pet.Home ? "Visit" : "Recall", "Return guest", "Breed",
-      "Retire and hatch", "Markings", "Eyes", "Surprise colours", "Choose animal", "Back to tank", "Enable pet"};
+      "Retire and hatch", "Markings", "Eyes", "Surprise colours",
+      pet.playing() ? "Higher" : "Guess game", pet.playing() ? "Lower" : "Guess game",
+      pet.adoption == pet.Idle ? "Adopt egg" : "Cancel adoption", "Choose animal", "Back to tank", "Enable pet"};
     if (!pet.s.enabled) {
       d.setColor(UIColor::primary_txt);
       d.setTextSize(1);
@@ -144,6 +164,8 @@ class PetMenu {
     const char* detail = stats;
     if (item == Animal) detail = !picker.active() ? animals::lookup(pet.species()).name :
         picker.group < 0 ? "Choose habitat" : "Choose animal";
+    if (item == Higher || item == Lower) detail = pet.score();
+    if (item == Adopt) detail = pet.adoption == pet.Idle ? "Use destination" : pet.result;
     if (item == Breed) detail = pet.s.pending ? "Egg ready" : pet.canBreed() ? "Ready" : "Two adults needed";
     if (item == Hatch) detail = pet.canHatch() ? "Replace parent" : "No egg or busy";
     if (item == Travel) detail = pet.result;
@@ -157,7 +179,7 @@ class PetMenu {
       auto c = peer < 0 ? nullptr : mesh.lookupContactByPubKey(key, 32);
       detail = c ? c->name : "None selected";
     }
-    if (item == Hatch && armed && millis() - armed >= 8000) {
+    if ((item == Hatch || item == Adopt) && armed && millis() - armed >= 8000) {
       armed = 0;
       notice = nullptr;
     }

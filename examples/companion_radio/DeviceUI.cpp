@@ -975,9 +975,9 @@ struct UITask::State {
   // What a setting shows on the right.
 #ifdef SERENITY_PET
   animals::Picker picker;
-  enum TankAction { Markings = 9, Eyes, Surprise, ChooseAnimal, EnableTank, PrevAction, NextAction };
+  enum TankAction { Markings = 9, Eyes, Surprise, TankDepth, GameHigh, GameLow, AdoptEgg, ChooseAnimal, EnableTank, PrevAction, NextAction };
   static constexpr int tankCount = animals::edition == 4 ? ChooseAnimal : ChooseAnimal+1;
-  uint32_t hatchArmed = 0;
+  uint32_t hatchArmed = 0, adoptArmed = 0;
   int petPeer = -1;
   uint8_t petKey[32] = {};
 #endif
@@ -1076,7 +1076,7 @@ struct UITask::State {
         pet.s.enabled = true;
       } else if (!pet.s.enabled) {showToast("Enable Aquarium first",kWarn);return;}
       else if (row==kPetFeed) pet.feed();
-      else if (row==kPetClean) pet.s.dirt=0;
+      else if (row==kPetClean) pet.clean();
       else if (row==kPetColour && pet.phase==pet.Home) pet.changeColour(dir);
       else if (row==kPetHosting) pet.s.hosting=!pet.s.hosting;
       else if (row==kPetPeer) {
@@ -1596,6 +1596,26 @@ struct UITask::State {
     }
     if (button < 0 || button >= tankCount) return;
     sel[kTank] = button;
+    if (button == AdoptEgg) {
+      if (pet.adoption != pet.Idle) { pet.cancelAdoption(); return; }
+      auto c = petPeer < 0 ? nullptr : mesh->lookupContactByPubKey(petKey,32);
+      if (!c || c->type != ADV_TYPE_CHAT || !strstr(c->name,"🥚")) { showToast("Select an egg companion first",kWarn); return; }
+      if (!adoptArmed || millis()-adoptArmed>=8000) {
+        adoptArmed=millis();
+        showToast("Repeat to replace pet on adoption",kWarn);
+      } else {
+        adoptArmed=0;
+        if (!pet.beginAdoption(petKey,millis(),esp_random(),esp_random())) showToast("Finish visit or hatch egg first",kWarn);
+      }
+      return;
+    }
+    adoptArmed=0;
+    if (pet.adoption != pet.Idle) { showToast(pet.result,kWarn); return; }
+    if (button == TankDepth) { pet.s.depth = !pet.s.depth; pet.dirty = true; return; }
+    if (button == GameHigh || button == GameLow) {
+      if (!pet.play(pet.playing() ? (button==GameHigh ? 1 : -1) : 0,esp_random())) showToast("Wait for hatch, wake or return",kWarn);
+      return;
+    }
     if (button >= Markings && button <= Surprise) {
       picker.close();
       hatchArmed = 0;
@@ -1638,9 +1658,10 @@ struct UITask::State {
     else if (ev == TDeckInput::kBackspace) goTab(kChats);
     else if (ev == TDeckInput::kUp || ev == TDeckInput::kDown) {
       hatchArmed = 0;
+      adoptArmed = 0;
       int dir = ev == TDeckInput::kUp ? -1 : 1;
       if (picker.active()) picker.move(dir);
-      else index = (index+tankCount+dir)%tankCount;
+      else do { index = (index+tankCount+dir)%tankCount; } while (index==GameLow && !pet.playing());
     }
     else if (ev == TDeckInput::kClick || ev == TDeckInput::kEnter) tankAction(pet.s.enabled ? index : EnableTank);
     else if (pet.s.enabled && ev == '0' && animals::edition != 4) tankAction(ChooseAnimal);
@@ -1663,13 +1684,13 @@ struct UITask::State {
       return;
     }
     uint32_t nowMs = millis();
-    deck_tank::scene(g, pet, nowMs/150, tankFedAt ? nowMs-tankFedAt : UINT32_MAX);
+    deck_tank::scene(g, pet, nowMs/(pet.s.depth ? 40 : 150), tankFedAt ? nowMs-tankFedAt : UINT32_MAX);
     char line[64];
     snprintf(line, sizeof line, "%s  %lum  Gen %lu", pet.life(), (unsigned long)pet.s.age,
              (unsigned long)pet.s.generation);
     drawClipped(g, kSmall, 6, 36, line, 153, kText);
     const char* status = pet.phase == pet.Home && pet.sleeping ? "Sleeping" : pet.result;
-    if (pet.species() && pet.phase == pet.Home && !pet.sleeping) status = animals::lookup(pet.species()).name;
+    if (pet.adoption == pet.Idle && pet.species() && pet.phase == pet.Home && !pet.sleeping) status = animals::lookup(pet.species()).name;
     drawClipped(g, kSmall, 164, 36, status, 150, kAccent);
     if (pet.visitor == pet.Present) {
       drawText(g, kSmall, 42, 85, "Guest", kText);
@@ -1684,7 +1705,9 @@ struct UITask::State {
                             pet.s.hosting ? "Close hosting" : "Allow visitors",
                             "Return guest", "Breed",
                             hatchArmed && nowMs-hatchArmed < 8000 ? "Confirm retirement" : "Retire and hatch",
-                            "Markings", "Eyes", "Surprise colours", "Choose animal"};
+                            "Markings", "Eyes", "Surprise colours", pet.s.depth ? "Pixel view" : "Depth view",
+                            pet.playing() ? "Higher" : "Guess game", pet.playing() ? "Lower" : "Guess game",
+                            pet.adoption == pet.Idle ? "Adopt egg" : "Cancel adoption", "Choose animal"};
     const int index = sel[kTank];
     if (picker.active()) snprintf(line,sizeof line,"%s",picker.label());
     else snprintf(line, sizeof line, "%d / %d    %s", index+1, tankCount, labels[index]);
@@ -1694,7 +1717,10 @@ struct UITask::State {
     const char* detail = index < Markings ? settingValue(tankRow(index)) :
         index == Markings ? pet.pigmentName(pet.s.traits.scales) :
         index == Eyes ? pet.pigmentName(pet.s.traits.eyes) :
-        index == Surprise ? "Randomise all three colours" : !picker.active() ?
+        index == Surprise ? "Randomise all three colours" :
+        index == TankDepth ? "Switch water rendering" :
+        index == GameHigh || index == GameLow ? pet.score() :
+        index == AdoptEgg ? (pet.adoption == pet.Idle ? "Use selected egg companion" : pet.result) : !picker.active() ?
         animals::lookup(pet.species()).name : picker.group < 0 ? "Choose habitat" : "Choose animal";
     drawClipped(g, kBody, 10, 204, detail, W-20, kText);
     drawText(g, kSmall, 10, 229, "Roll to browse   Click to use   Keys 1-9", kMuted);
@@ -2580,7 +2606,7 @@ void UITask::loop() {
       s.dirty = true;
     }
   }
-  if (s.screen == kTank && !s.quick && s.awake() && now_ms - s.last_render >= (pet.s.enabled ? 150U : 1000U))
+  if (s.screen == kTank && !s.quick && s.awake() && now_ms - s.last_render >= (pet.s.enabled ? (pet.s.depth && pet.species()<15 ? 40U : 150U) : 1000U))
     s.dirty = true;
   if (s.dirty && s.awake() && millis() - s.last_render >= kFrameMs) {
     static bool firstFrame = true;

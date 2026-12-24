@@ -20,19 +20,56 @@ struct SerenityPet {
     Traits traits, egg;
     uint8_t pending = 0;
   };
-  struct Save : SaveV2 {
+  struct SaveV3 : SaveV2 {
     uint16_t species = animals::first;
-    Save() { version = 3; }
+  };
+  struct Receipt {
+    uint8_t owner[32] = {};
+    uint32_t a = 0, b = 0, id = 0, generation = 0;
+    Traits genes;
+    bool matches(const uint8_t* key, uint32_t x, uint32_t y) const {
+      return a == x && b == y && !memcmp(owner,key,32);
+    }
+  };
+  struct Save : SaveV3 {
+    Receipt receipt;
+    uint32_t mealMs = 0, rewardMs = 0, wasteMs = 0;
+    uint8_t awakeMinutes = 0, depth = 1;
+    Save() { version = 4; happy = 80; }
     bool valid() const {
-      return version == 3 && animals::known(species) && id && colour < 6 && traits.valid() && egg.valid() && pending <= 1 &&
+      return version == 4 && mealMs <= 3600000 && rewardMs <= 21600000 && wasteMs <= 90000 &&
+             awakeMinutes < 30 && depth <= 1 && receipt.genes.valid() && animals::known(species) && id && colour < 6 && traits.valid() && egg.valid() && pending <= 1 &&
              generation && food <= 100 && happy <= 100 && dirt <= 5;
     }
   } s;
+  enum Adoption { Idle, Probing, Choosing, Saving } adoption = Idle;
+  Receipt offer;
+  uint32_t adoptAt = 0, nextProbe = 0;
+  unsigned probes = 0;
+  bool atHome() const { return s.enabled && phase == Home && visitor != Reserved && visitor != Present && !s.pending; }
+  bool beginAdoption(const uint8_t* key, uint32_t now, uint32_t a, uint32_t b) {
+    if (!canChange() || !key) return false;
+    offer = Receipt{};
+    memcpy(offer.owner,key,32);
+    offer.a = a;
+    offer.b = b;
+    adoptAt = nextProbe = now;
+    probes = 0;
+    adoption = Probing;
+    result = "Checking aquarium";
+    return true;
+  }
+  bool cancelAdoption() {
+    if (adoption != Probing && adoption != Choosing) return false;
+    adoption = Idle;
+    result = "Adoption closed";
+    return true;
+  }
   // Keep an unavailable species in NVS so switching editions is reversible.
   unsigned species() const { return animals::available(s.species) ? s.species : animals::first; }
   unsigned guestAnimal() const { return animals::available(guestSpecies) ? guestSpecies : 0; }
   bool canChange() const {
-    return s.enabled && phase == Home && visitor != Reserved && visitor != Present && !s.pending;
+    return atHome() && adoption == Idle;
   }
   bool selectAnimal(unsigned choice, uint32_t sample) {
     if (!canChange() || animals::edition == 4) return false;
@@ -93,7 +130,7 @@ struct SerenityPet {
     ++s.generation;
     s.pending = s.dirt = 0;
     s.age = s.events = 0;
-    s.happy = s.food = 75;
+    resetCare(now);
     result = "Home";
     minute = now;
     dirty = true;
@@ -144,32 +181,96 @@ struct SerenityPet {
                           : "Elder";
   }
   bool visible() const { return phase == Home || phase == Request; }
-  void feed() {
-    if (sleeping || !visible()) return;
-    s.food = s.food > 80 ? 100 : s.food + 20;
-    s.happy = s.happy > 95 ? 100 : s.happy + 5;
+  uint32_t careClock = 0;
+  unsigned card = 0, round = 0, wins = 0;
+  bool correct = false;
+  void resetCare(uint32_t now) {
+    s.mealMs = s.wasteMs = s.awakeMinutes = 0;
+    s.happy = 80;
+    s.food = 75;
+    card = round = wins = 0;
+    careClock = minute = now;
+  }
+  void reward(unsigned points) {
+    s.happy = s.happy + points > 100 ? 100 : s.happy + points;
     dirty = true;
   }
+  bool play(int direction, uint32_t sample) {
+    if (!s.enabled || s.age < 5 || sleeping || phase != Home || adoption != Idle) return false;
+    if (!direction) {
+      if (card && round < 5) return false;
+      round = wins = 0;
+      card = 1 + sample%9;
+    } else {
+      if (!card || round >= 5) return false;
+      unsigned next = 1 + sample%8;
+      if (next >= card) ++next;
+      correct = (direction > 0) == (next > card);
+      if (correct) { ++wins; reward(1); }
+      card = next;
+      ++round;
+    }
+    return true;
+  }
+  bool playing() const { return card && round<5; }
+  const char* score() const {
+    static char line[32];
+    if (!card) return "Five guesses";
+    if (round == 5) snprintf(line,sizeof line,"%u/5 Last %u",wins,card);
+    else snprintf(line,sizeof line,"Card %u  Won %u/%u",card,wins,round);
+    return line;
+  }
+  void clean() {
+    if (s.dirt) { s.dirt = 0; reward(3); }
+  }
+  void feed() {
+    if (sleeping || !visible() || s.age < 5) return;
+    s.food = s.food > 80 ? 100 : s.food + 20;
+    dirty = true;
+    if (!s.mealMs) {
+      reward(3);
+      s.mealMs = 3600000;
+      s.wasteMs = 30000 + ((s.id ^ careClock ^ s.events)%60001);
+    }
+  }
   void activity() {
-    if (s.enabled && ++s.events % 10 == 0) feed();
+    if (s.enabled && ++s.events % 10 == 0 && !s.mealMs) feed();
   }
   void tick(uint32_t now, uint32_t utc, int offset) {
-    unsigned hour = ((utc + offset * 60) / 3600) % 24;
-    sleeping = utc >= 1735689600UL && (hour >= 21 || hour < 7);
-    if (!s.enabled) {
-      minute = now;
-      return;
-    }
+    auto asleep = [&](uint32_t secondsAgo) {
+      if (utc < 1735689600UL) return false;
+      unsigned hour = ((utc - secondsAgo + offset*60) / 3600) % 24;
+      return hour >= 21 || hour < 7;
+    };
+    sleeping = asleep(0);
+    uint32_t elapsed = now - careClock;
+    careClock = now;
+    if (!s.enabled) { minute = now; return; }
+    auto reduce = [&](uint32_t& timer) { timer = timer > elapsed ? timer-elapsed : 0; };
+    reduce(s.mealMs);
+    reduce(s.rewardMs);
+    uint32_t beforeWaste = s.wasteMs;
+    auto drop = [&]() {
+      if (s.dirt < 3) ++s.dirt;
+      beforeWaste = s.wasteMs = 0;
+      dirty = true;
+    };
     while (now - minute >= 60000) {
       minute += 60000;
-      ++s.age;
-      if (s.age % 15 == 0) {
-        if (!sleeping && s.food) --s.food;
-        if (s.age % 60 == 0 && s.dirt < 5) ++s.dirt;
-        if ((!s.food || s.dirt) && s.happy) --s.happy;
+      if (beforeWaste && elapsed >= beforeWaste && now-minute <= elapsed-beforeWaste) drop();
+      bool awake = !asleep((now-minute)/1000+1);
+      if (awake && s.age >= 5 && ++s.awakeMinutes == 30) {
+        s.awakeMinutes = 0;
+        unsigned loss = 1 + (s.dirt < 3 ? s.dirt : 3);
+        s.happy = s.happy > loss ? s.happy-loss : 0;
+        dirty = true;
       }
-      if (s.age % 5 == 0) dirty = true;
+      ++s.age;
+      if (s.age%15 == 0 && awake && s.food) --s.food;
+      if (s.age%5 == 0) dirty = true;
     }
+    if (beforeWaste && elapsed >= beforeWaste) drop();
+    else reduce(s.wasteMs);
     expire(now);
   }
   void setName(const char* node) {
@@ -182,6 +283,7 @@ struct SerenityPet {
     if (!name[0]) strcpy(name, "Serenity");
   }
   void expire(uint32_t now) {
+    if (adoption != Idle && (now-adoptAt >= 120000 || !atHome())) cancelAdoption();
     if (visitor == Reserved && int32_t(now - expiry) >= 0) {
       cancelled = true;
       visitor = Returned;
@@ -195,7 +297,7 @@ struct SerenityPet {
     result = status;
   }
   void start(const uint8_t* key, uint32_t tx, uint32_t now) {
-    if (phase != Home) return;
+    if (phase != Home || adoption != Idle) return;
     dest.set(key, tx, s.id);
     snprintf(frame, sizeof frame, "LFG1|REQ|%u|%u|%u|%s", tx, s.id, stage(), name);
     beginPhase(Request, now, "Requesting");
@@ -262,6 +364,13 @@ struct SerenityPet {
   void poll(uint32_t now, Send send) {
     expire(now);
     pollGuest(now, send);
+    if (adoption == Probing && probes < 4 && int32_t(now-nextProbe) >= 0) {
+      char msg[48];
+      snprintf(msg,sizeof msg,"LEG1|HELLO|%u|%u|H1",offer.a,offer.b);
+      auto tx = transmit(send,offer.owner,msg,0);
+      ++probes;
+      nextProbe = now + (tx.timeout < 5000 ? 5000 : tx.timeout > 60000 ? 60000 : tx.timeout);
+    }
     if (phase != Request && phase != Commit && phase != Recall) return;
     if (int32_t(now - deadline) >= 0 || (attempts >= 4 && int32_t(now - due) >= 0)) {
       if (phase == Request || (phase == Commit && !attempts)) {
@@ -287,9 +396,75 @@ struct SerenityPet {
     }
     return true;
   }
+  template<class Send>
+  void saved(Send& send) const {
+    char msg[56];
+    const auto& r = s.receipt;
+    snprintf(msg,sizeof msg,"LEG1|SAVED|%u|%u|%u",r.a,r.b,r.id);
+    send(r.owner,msg);
+  }
+
+  // One NVS blob commits the new generation and its replay receipt atomically.
+  // Never ACK an unverified write. Until verified, only retry this same offer.
+  template<class Store, class Send>
+  bool finishAdoption(Store& store, uint32_t now, Send send) {
+    if (adoption != Saving || int32_t(now-nextProbe) < 0) return false;
+    nextProbe = now+5000;
+    Save next;
+    next.receipt = offer;
+    next.species = s.species;
+    next.enabled = 1;
+    next.hosting = s.hosting;
+    next.depth = s.depth;
+    next.id = offer.id;
+    next.generation = offer.generation;
+    next.traits = offer.genes;
+    next.colour = next.traits.body == 6 ? 4 : PetColour::fallback(next.traits.body);
+    next.rewardMs = s.rewardMs;
+    Save verify;
+    if (store.putBytes("state",&next,sizeof next) != sizeof next ||
+        store.getBytes("state",&verify,sizeof verify) != sizeof verify ||
+        memcmp(&next,&verify,sizeof next) || !verify.valid()) return false;
+    s = verify;
+    resetCare(now);
+    dirty = false;
+    adoption = Idle;
+    result = "Egg adopted";
+    saved(send);
+    return true;
+  }
+  template<class Send>
+  void receiveEgg(const uint8_t* key, char** f, unsigned n, uint32_t a, uint32_t b, uint32_t now, Send& send) {
+    bool selected = offer.matches(key,a,b);
+    if (n == 5 && !strcmp(f[1],"READY") && !strcmp(f[4],"H1") && selected && adoption == Probing && probes) {
+      adoption = Choosing;
+      result = "Choose egg in app";
+      return;
+    }
+    uint32_t id,generation,x,y,z;
+    if (n != 10 || strcmp(f[1],"EGG") || strcmp(f[6],"H1") ||
+        !number(f[4],id) || !id || !number(f[5],generation) || !generation || generation>65535 ||
+        !number(f[7],x) || !number(f[8],y) || !number(f[9],z) ||
+        !PetColour::valid(x) || !PetColour::valid(y) || !PetColour::valid(z)) return;
+    auto& r = s.receipt;
+    if (r.id && r.matches(key,a,b)) {
+      if (r.id == id && r.generation == generation && r.genes.body == x && r.genes.scales == y && r.genes.eyes == z)
+        saved(send);
+      return;
+    }
+    if (adoption != Choosing || !selected || !atHome()) return;
+    offer.id = id;
+    offer.generation = generation;
+    offer.genes = {uint8_t(x),uint8_t(y),uint8_t(z)};
+    adoption = Saving;
+    nextProbe = now;
+    result = "Saving egg";
+  }
   template <class Send>
   bool receive(const uint8_t* key, const char* msg, uint32_t now, Send send) {
-    if (!s.enabled || !msg || strncmp(msg, "LFG1|", 5) || strlen(msg) >= 160) return false;
+    if (!msg || strlen(msg) >= 160) return false;
+    bool leg = !strncmp(msg,"LEG1|",5);
+    if (!leg && (!s.enabled || strncmp(msg,"LFG1|",5))) return false;
     expire(now);
     char b[160];
     strcpy(b, msg);
@@ -303,6 +478,7 @@ struct SerenityPet {
       }
     uint32_t t, id;
     if (n < 4 || !number(f[2], t) || !number(f[3], id)) return false;
+    if (leg) { receiveEgg(key,f,n,t,id,now,send); return true; }
     auto is = [&](const char* v) { return !strcmp(v, f[1]); };
     if (is("ACK") || is("ARRIVED") || is("RETURN") || is("BUSY")) {
       if (phase == Home || !dest.matches(key, t, id)) return true;
@@ -328,9 +504,13 @@ struct SerenityPet {
         phase = Away;
         result = "Visiting";
       } else if (is("RETURN")) {
+        bool community = phase != Request && n == 6 && !strcmp(f[4],"C") && !strcmp(f[5],"AQUARIUM1");
+        if (community && s.age >= 5 && !s.rewardMs) {
+          reward(5);
+          s.rewardMs = 21600000;
+        }
         phase = Home;
-        result = "Returned";
-        if (n == 6 && !strcmp(f[4], "C") && !strcmp(f[5], "AQUARIUM1")) result = "Aquarium saved a copy";
+        result = community ? "Aquarium saved a copy" : "Returned";
         if (n == 6 && !strcmp(f[5], "CANCEL1")) result = "Visit cancelled";
       }
       return true;
@@ -356,7 +536,7 @@ struct SerenityPet {
         return true;
       }
       if (!same) {
-        if (!s.hosting || sleeping || visitor == Reserved || visitor == Present) {
+        if (adoption != Idle || !s.hosting || sleeping || visitor == Reserved || visitor == Present) {
           reply("BUSY");
           return true;
         }

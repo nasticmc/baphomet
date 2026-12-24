@@ -60,7 +60,7 @@ int main() {
   pet.s.age = 360;
   const char* options[] = {"Feed","Clean","Change colour","Allow visitors","Next destination",
                            "Visit","Return guest","Breed","Retire and hatch","Markings","Eyes",
-                           "Surprise colours","Choose animal","Back to tank"};
+                           "Surprise colours","Guess game","Adopt egg","Choose animal","Back to tank"};
   for (auto action : options) {
     for (auto screen : {&m5, &oled}) {
       screen->clear();

@@ -351,14 +351,26 @@ bool MyMesh::handleWebApi(bool is_post, const char* op, const char* query, const
       uint8_t k[32];
       uint32_t value;
       bool numeric = body_len && body_len <= 3 && strlen(body) == body_len && pet.number(body, value);
-      if (!strcmp(a,"enable")) s.enabled=1;
+      if (!strcmp(a,"cancelEgg") && pet.cancelAdoption()) {}
+      else if (pet.adoption != pet.Idle) {error(j,status,409,"Finish egg adoption first");return true;}
+      else if (!strcmp(a,"adopt") && body_len==64 && mesh::Utils::fromHex(k,32,body)) {
+        ContactInfo* c = lookupContactByPubKey(k,32);
+        if (!c || c->type!=ADV_TYPE_CHAT || !strstr(c->name,"🥚") || !memcmp(k,self_id.pub_key,32) ||
+            !pet.beginAdoption(k,millis(),esp_random(),esp_random())) {
+          error(j,status,409,"Choose a saved egg companion and finish visits first"); return true;
+        }
+      }
+      else if (!strcmp(a,"enable")) s.enabled=1;
       else if (!s.enabled) { error(j,status,409,"Enable the pet first"); return true; }
       else if (!strcmp(a,"disable") && pet.phase==pet.Home && pet.visitor!=pet.Present && pet.visitor!=pet.Reserved)
         s.enabled=s.hosting=0;
       else if (!strcmp(a,"host")) s.hosting=1;
       else if (!strcmp(a,"close")) s.hosting=0;
-      else if (!strcmp(a,"feed") && !pet.sleeping && pet.visible()) pet.feed();
-      else if (!strcmp(a,"clean")) s.dirt=0;
+      else if (!strcmp(a,"feed") && s.age>=5 && !pet.sleeping && pet.visible()) pet.feed();
+      else if (!strcmp(a,"clean")) pet.clean();
+      else if (!strcmp(a,"depth")) s.depth = !s.depth;
+      else if ((!strcmp(a,"game") || !strcmp(a,"higher") || !strcmp(a,"lower")) &&
+               pet.play(a[0]=='g'?0:a[0]=='h'?1:-1,esp_random())) {}
       else if (!strcmp(a,"species") && numeric && pet.selectAnimal(value, esp_random())) {}
       else if (pet.phase == pet.Home && numeric && PetColour::valid(value) &&
                (!strcmp(a,"body") || !strcmp(a,"scales") || !strcmp(a,"eyes"))) {
@@ -395,12 +407,15 @@ bool MyMesh::handleWebApi(bool is_post, const char* op, const char* query, const
       "\"pending\":%u,\"canBreed\":%u,\"canHatch\":%u,\"genes\":[%u,%u,%u],\"visitorGenes\":[%u,%u,%u],"
       "\"guestStage\":%u,\"guestColour\":%u,\"returning\":%u,\"events\":%u,"
       "\"edition\":%u,\"species\":%u,\"savedSpecies\":%u,\"guestSpecies\":%u,\"canChange\":%u,"
-      "\"tile\":\"%s\",\"guestTile\":\"%s\"}",
+      "\"adoption\":%u,\"card\":%u,\"round\":%u,\"wins\":%u,\"correct\":%u,\"depth\":%u,"
+      "\"meal\":%u,\"bonus\":%u,\"tile\":\"%s\",\"guestTile\":\"%s\"}",
       s.enabled,s.hosting,s.age,s.food,s.happy,s.dirt,s.colour,pet.life(),pet.result,
       pet.sleeping,pet.phase,pet.visitor==pet.Present,s.generation,s.pending,pet.canBreed(),pet.canHatch(),
       pet.body(),s.traits.scales,s.traits.eyes,pet.guestTraits.body,pet.guestTraits.scales,pet.guestTraits.eyes,
       pet.guestStage,pet.guestColour,pet.returnPending(millis()),s.events,
-      animals::edition,pet.species(),s.species,pet.guestAnimal(),pet.canChange(),tile,guestTile);
+      animals::edition,pet.species(),s.species,pet.guestAnimal(),pet.canChange(),
+      pet.adoption,pet.card,pet.round,pet.wins,pet.correct,s.depth,
+      (s.mealMs+59999)/60000,(s.rewardMs+59999)/60000,tile,guestTile);
     return true;
   }
 #endif

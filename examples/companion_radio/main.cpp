@@ -199,15 +199,21 @@ static Preferences* loadPet() {
     if (length == sizeof(SerenityPet::Legacy)) {
       auto& legacy = static_cast<SerenityPet::Legacy&>(saved);
       if (prefs.getBytes("state", &legacy, length) == length && legacy.version == 1) {
-        saved.version = 3;
+        saved.version = 4;
         saved.species = 0;
         pet.dirty = true;
       }
     } else if (length == sizeof(SerenityPet::SaveV2)) {
       auto& v2 = static_cast<SerenityPet::SaveV2&>(saved);
       if (prefs.getBytes("state", &v2, length) == length && v2.version == 2) {
-        saved.version = 3;
+        saved.version = 4;
         saved.species = 0;
+        pet.dirty = true;
+      }
+    } else if (length == sizeof(SerenityPet::SaveV3)) {
+      auto& v3 = static_cast<SerenityPet::SaveV3&>(saved);
+      if (prefs.getBytes("state", &v3, length) == length && v3.version == 3) {
+        saved.version = 4;
         pet.dirty = true;
       }
     } else if (length == sizeof(saved) && prefs.getBytes("state", &saved, length) != length) {
@@ -215,7 +221,7 @@ static Preferences* loadPet() {
     }
     if (saved.valid()) pet.s = saved;
     else pet.s.id = esp_random() | 1;
-    pet.minute = millis();
+    pet.careClock = pet.minute = millis();
   }
   return &prefs;
 }
@@ -449,12 +455,17 @@ static void petLoop() {
   uint32_t now = millis();
   pet.tick(now, rtc_clock.getCurrentTime(), the_mesh.farscape.tzMinutes());
   if (pet.s.enabled) {
-    pet.poll(now, [](const uint8_t* key, const char* msg) {
+    auto sendPet = [](const uint8_t* key, const char* msg) {
       auto c = the_mesh.lookupContactByPubKey(key, 32);
       uint32_t ack = 0, timeout = 0;
       bool sent = c && the_mesh.sendMessage(*c, rtc_clock.getCurrentTime(), 0, msg, ack, timeout) != MSG_SEND_FAILED;
       return SerenityPet::Delivery{sent, ack, timeout};
-    });
+    };
+    if (pet.adoption == pet.Saving) {
+      pet.finishAdoption(*prefs,now,sendPet);
+      return;
+    }
+    pet.poll(now,sendPet);
   }
   if (pet.dirty && int32_t(now-writeAt)>=0) {
     pet.dirty = prefs->putBytes("state", &pet.s, sizeof(pet.s)) != sizeof(pet.s);

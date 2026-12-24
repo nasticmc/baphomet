@@ -501,7 +501,7 @@ class Handler(BaseHTTPRequestHandler):
                 edition = dev.get("edition",0)
                 available = [0] if edition == 4 else [i for i in ANIMALS if not edition or i>>8 == edition-1]
                 p = dev.setdefault("pet", dict(enabled=0,host=0,food=60,happy=75,dirt=1,age=15,colour=0,
-                    edition=edition,species=available[0],guestSpecies=0,genes=[0,6,6],
+                    adoption=0,card=0,round=0,wins=0,correct=0,depth=1,meal=0,bonus=0,edition=edition,species=available[0],guestSpecies=0,genes=[0,6,6],
                     stage="Fry",status="Home",sleep=0,phase=0,guest=0,guestColour=4,returning=0,events=8,generation=1,pending=0,canHatch=0,canBreed=0))
                 if post:
                     a = arg("action")
@@ -509,8 +509,21 @@ class Handler(BaseHTTPRequestHandler):
                     elif not p["enabled"]: return self.send(409,{"error":"Enable the pet first"})
                     elif a=="disable" and not (p["phase"] or p["guest"]): p.update(enabled=0,host=0)
                     elif a in ("host","close"): p["host"]=int(a=="host")
-                    elif a=="feed": p.update(food=min(100,p["food"]+20),happy=min(100,p["happy"]+5))
-                    elif a=="clean": p["dirt"]=0
+                    elif a=="feed":
+                        p["food"]=min(100,p["food"]+20)
+                        if not p["meal"]: p.update(meal=60,happy=min(100,p["happy"]+3))
+                    elif a=="clean":
+                        if p["dirt"]: p.update(dirt=0,happy=min(100,p["happy"]+3))
+                    elif a=="depth": p["depth"]^=1
+                    elif a=="adopt" and any(c["key"]==body.decode() and "🥚" in c["name"] for c in CONTACTS):
+                        p.update(adoption=2,status="Choose egg in app")
+                    elif a=="cancelEgg": p.update(adoption=0,status="Adoption closed")
+                    elif a=="game": p.update(card=5,round=0,wins=0,correct=0)
+                    elif a in ("higher","lower") and p["card"] and p["round"]<5:
+                        nxt=random.choice([i for i in range(1,10) if i!=p["card"]])
+                        win=int((nxt>p["card"])==(a=="higher"))
+                        p.update(card=nxt,round=p["round"]+1,wins=p["wins"]+win,correct=win,
+                                 happy=min(100,p["happy"]+win))
                     elif a=="colour":
                         p["colour"]=(p["colour"]+1)%6
                         p["genes"][0]=p["colour"]

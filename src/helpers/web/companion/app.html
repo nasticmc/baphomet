@@ -203,7 +203,9 @@ nav button[aria-pressed=true]{background:var(--active)}
 #tank h2{font-size:22px}
 #reef{display:block;width:100%;border-radius:12px;background:linear-gradient(#124965,#092136)}
 #tank select{min-width:0;max-width:100%}
-#animalRow[hidden]{display:none}
+#tank [hidden]{display:none!important}
+#tank .row{flex-wrap:wrap}
+#eggPeer{flex:1 1 155px}
 #animalControls .row{flex-wrap:wrap;gap:8px}
 #animalControls select{flex:1 1 112px}
 #petHue{width:100%;accent-color:var(--accent)}
@@ -342,7 +344,7 @@ nav button[aria-pressed=true]{background:var(--active)}
           <div class="row"><button data-care="feed">Feed</button><button data-care="clean">Clean</button><button data-care="colour">Change colour</button></div>
         </section>
         <section>
-          <h3>Appearance</h3>
+          <div class="row"><h3>Appearance</h3><span class="spacer"></span><button data-care="depth" id="depthView">Depth view</button></div>
           <div id="animalControls">
             <div id="animalRow" class="row">
               <select id="animalSet" aria-label="Habitat"></select>
@@ -362,6 +364,25 @@ nav button[aria-pressed=true]{background:var(--active)}
           <div class="row"><select id="petPeer" aria-label="Destination"></select><button class="primary" data-care="visit">Visit</button><button data-care="recall">Recall</button></div>
           <div class="row"><button data-care="return" hidden>Return guest</button><button data-care="recover" hidden>Recover locally</button></div>
           <div class="note">Visits use direct messages to saved contacts. Aquarium RX keeps a copy and returns your pet.</div>
+        </section>
+        <section>
+          <h3>Guess game</h3>
+          <p id="gameScore" role="status"></p>
+          <div class="row">
+            <button data-care="game" id="guessStart">Play five rounds</button>
+            <button data-care="higher" id="higher">Higher</button>
+            <button data-care="lower" id="lower">Lower</button>
+          </div>
+          <div id="careTimers" class="note"></div>
+        </section>
+        <section>
+          <h3>Adopt an egg</h3>
+          <p id="eggHint" class="note"></p>
+          <div class="row">
+            <select id="eggPeer" aria-label="Egg companion"></select>
+            <button data-care="adopt">Connect</button>
+            <button data-care="cancelEgg">Cancel adoption</button>
+          </div>
         </section>
         <section>
           <h3>Breeding</h3>
@@ -2405,6 +2426,27 @@ nav button[aria-pressed=true]{background:var(--active)}
     }
     function swim(y,genes,phase,adult,tile,id) {
       var a=t/4+phase, x=300+220*Math.sin(a), size=adult?7:4;
+      if(p.depth && id<=1){
+        var kind=id===1?3:genes[1]%3, ry=kind===1?12:17, rx=kind===3?19:kind===2?21:28;
+        var z=(adult?(p.guest?1.35:1.9):1)+Math.sin(a)*.22;
+        c.save();c.translate(x,y+5*Math.sin(a*3));c.scale(Math.cos(a)<0?-z:z,z);
+        var body=pigment(genes[0],"#ecf5fc"), marks=pigment(genes[1],"#fff0d2");
+        c.fillStyle=body;
+        c.beginPath();c.moveTo(1-rx,0);
+        var tip=-rx-14, beat=4*Math.sin(t*8);
+        c.lineTo(tip,beat-11); c.lineTo(tip+4,beat); c.lineTo(tip,beat+11); c.fill();
+        c.beginPath();c.ellipse(0,0,rx,ry,0,0,7);c.fill();c.clip();
+        c.fillStyle=marks;
+        if(kind===3){for(var j=-12;j<12;j+=6)for(var i=-18;i<15;i+=6)c.fillRect(i,j,2,2);}
+        else if(kind===1)c.fillRect(-rx,6,2*rx,14);
+        else {c.fillRect(-14,-ry,6,2*ry);c.fillRect(1,-ry,5,2*ry);}
+        var light=c.createRadialGradient(-4,-8,1,0,0,rx);
+        light.addColorStop(0,"#ffffff99");light.addColorStop(.42,"#ffffff00");light.addColorStop(1,"#051225bf");
+        c.fillStyle=light;c.fillRect(-rx,-ry,rx*2,ry*2);
+        c.fillStyle="#fff";c.beginPath();c.arc(rx*.62,-3,4,0,7);c.fill();
+        c.fillStyle=pigment(genes[2],"#0a2639");c.beginPath();c.arc(rx*.62,-3,3,0,7);c.fill();
+        c.restore();return;
+      }
       if(tile){
         size=adult?(p.guest?4:6):3;
         if(id>=512 && !p.guest)y=130-size*8;
@@ -2414,7 +2456,12 @@ nav button[aria-pressed=true]{background:var(--active)}
         for(var j=0;j<64;j++){
           var bits=parseInt(tile.slice(2*j,2*j+2),16);
           for(var b=0;b<4;b++,bits>>=2)if(bits&3){
-            c.fillStyle=inks[bits&3]; c.fillRect(j%4*4+b-8,(j>>2)-8,1.02,1.02);
+            var u=j%4*4+b-8, v=(j>>2)-8;
+            c.fillStyle=inks[bits&3]; c.fillRect(u,v,1.02,1.02);
+            if(p.depth && id<15){
+              c.fillStyle=v<0?"rgba(255,255,255,"+(-v/24)+")":"rgba(0,20,45,"+(v/16)+")";
+              c.fillRect(u,v,1.02,1.02);
+            }
           }
         }
         c.restore();return;
@@ -2449,18 +2496,26 @@ nav button[aria-pressed=true]{background:var(--active)}
       return;
     }
     petBusy=true;
-    apiJson("pet", action?{action:action}:null,action?(value || (action==="species"?$("animalKind").value:action==="visit"?$("petPeer").value:action==="hatch"?"retire":"1")):undefined).then(function(p){
+    apiJson("pet", action?{action:action}:null,action?(value || (action==="species"?$("animalKind").value:action==="adopt"?$("eggPeer").value:action==="visit"?$("petPeer").value:action==="hatch"?"retire":"1")):undefined).then(function(p){
       fishState=p;
-      $("petPower").disabled=false;
+      $("petPower").disabled=$("petHost").disabled=!!p.adoption;
       $("petWelcome").hidden=!!p.enabled;
       showAnimals(p);
+      $("petTint").disabled=!!(p.adoption||p.phase);
+      $("depthView").textContent=p.depth?"Use pixel view":"Use depth view";
+      $("depthView").hidden=p.species>=15;
+      var playing=p.card && p.round<5;
+      $("higher").hidden=$("lower").hidden=!playing;
+      $("guessStart").hidden=!!playing;
+      $("gameScore").textContent=p.card? (p.round?(p.correct?"Correct! ":"Miss. "):"")+"Card "+p.card+" · "+p.wins+" correct in "+p.round+" rounds":"Will the next card be higher or lower? Each correct guess earns one happiness point.";
+      $("careTimers").textContent="Meal bonus "+(p.meal?p.meal+" min":"ready")+" · Community return bonus "+(p.bonus?p.bonus+" min":"ready");
       $("petStage").textContent=animalName(p.species)+" · "+p.stage+" · "+p.age+" min";
       $("petStatus").textContent=p.status+(p.sleep?" · Asleep":"")+(p.guest?" · Guest visiting · "+animalName(p.guestSpecies):"");
       $("petPower").textContent=p.enabled?"Disable pet":"Enable pet";
       $("petHost").hidden=!p.enabled;
       $("petHost").textContent=p.host?"Close to visitors":"Allow visitors";
       $("petBody").hidden=!p.enabled;
-      $("petStats").textContent="Food "+p.food+"% · Happiness "+p.happy+"% · Waste "+p.dirt+" · Messages "+p.events;
+      $("petStats").textContent="Food "+p.food+"% · Happiness "+p.happy+"% · Waste "+p.dirt+" · Mesh events "+p.events;
       $("nest").textContent="Generation "+p.generation+" · "+(p.pending?"Egg ready. Finish visits before hatching.":p.canBreed?"Ready to breed":"Requires two adults of the same species.");
       var keys=Object.keys(contacts).filter(function(k){return contacts[k].type===1;}), list=$("petPeer");
       var labels=keys.map(function(k){return k+contacts[k].name;}).join();
@@ -2468,11 +2523,17 @@ nav button[aria-pressed=true]{background:var(--active)}
         var prev=list.value; lastPeers=labels; list.innerHTML="";
         keys.forEach(function(k){list.add(new Option(contacts[k].name||k.slice(0,12),k));});
         if(keys.indexOf(prev)>=0)list.value=prev;
+        var eggs=$("eggPeer"), previous=eggs.value;
+        eggs.innerHTML="";
+        keys.forEach(function(k){if((contacts[k].name||"").includes("🥚"))eggs.add(new Option(contacts[k].name,k));});
+        if(previous && contacts[previous] && eggs.querySelector('option[value="'+previous+'"]'))eggs.value=previous;
       }
+      $("eggPeer").hidden=!!p.adoption || !$("eggPeer").value;
+      $("eggHint").textContent=p.adoption?p.status:!$("eggPeer").value?"Save a compatible 🥚 chat companion to enable adoption.":!p.canChange?"Finish visits and hatch pending eggs first.":"Connect, then choose an egg in the sender app within two minutes. Receiving an egg replaces your current pet.";
       document.querySelectorAll("[data-care]").forEach(function(b){
         var a=b.dataset.care;
         b.disabled=(a==="visit" && (!list.value || p.phase || p.sleep || p.age<5)) ||
-          (a==="recall" && (!p.phase || p.phase===4)) || (a==="feed" && (p.sleep || p.phase>=2)) || (a==="colour" && !!p.phase);
+          (a==="recall" && (!p.phase || p.phase===4)) || (a==="feed" && (p.sleep || p.phase>=2 || p.age<5)) || (a==="colour" && !!p.phase);
         if(a==="species")b.disabled=!p.canChange;
         if(a==="randomColours")b.disabled=!!p.phase;
         if(a==="breed")b.disabled=!p.canBreed;
@@ -2483,6 +2544,10 @@ nav button[aria-pressed=true]{background:var(--active)}
           b.textContent=p.returning?"Returning…":"Return guest";
         }
         if(a==="recover")b.hidden=p.phase!==5;
+        if(a==="adopt"){b.hidden=!!p.adoption;b.disabled=!p.canChange || !$("eggPeer").value;}
+        if(a==="cancelEgg")b.hidden=!p.adoption || p.adoption===3;
+        if(a==="higher" || a==="lower" || a==="game")b.disabled=!!(p.phase || p.sleep || p.age<5);
+        if(p.adoption && a!=="cancelEgg")b.disabled=true;
       });
       if(action || !$("petPower").disabled)$("petError").textContent="";
       paintFish();
@@ -2491,6 +2556,7 @@ nav button[aria-pressed=true]{background:var(--active)}
   $("petPower").onclick=function(){updatePet(fishState && fishState.enabled?"disable":"enable");};
   $("petHost").onclick=function(){updatePet(fishState && fishState.host?"close":"host");};
   document.querySelectorAll("[data-care]").forEach(function(b){b.onclick=function(){
+    if(b.dataset.care==="adopt" && !confirm("Replace this pet permanently if the chosen contact sends an egg?"))return;
     if(b.dataset.care==="hatch" && !confirm("Retire this pet permanently and raise the next generation?"))return;
     if(b.dataset.care!=="recover" || confirm("Recover locally? The remote copy may remain visible."))updatePet(b.dataset.care);
   };});
