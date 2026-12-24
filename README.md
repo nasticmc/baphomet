@@ -64,9 +64,15 @@ The [full list](./docs/companion-web.md#supported-boards) gives each board's bui
 
 ## Get the firmware
 
-Build from this repository or use a matching [Baphomet release](https://github.com/nasticmc/baphomet/releases) when available.
+[Download Baphomet 0.13.0 for MeshCore 1.19.0](https://github.com/nasticmc/baphomet/releases/tag/v0.13.0-1.19.0) or check [the latest release](https://github.com/nasticmc/baphomet/releases/latest). The standard images include all 76 animals. This release adds [mesh diagnostics](docs/companion-web.md#mesh-diagnostics) and opens the aquarium first on supported displays when your pet is enabled.
 
-GitHub Actions builds firmware only when a release tag matching `v*` is pushed. Run `python3 tools/release_version.py` to print the expected tag from the Baphomet and MeshCore versions in `examples/companion_radio/MyMesh.h`. CI rejects a mismatch. Pushing the matching tag, for example `v0.8.0-1.19.0`, builds every target and publishes a GitHub release with individual OTA `.bin` files, merged full-flash images, and `SHA256SUMS`. Each file is named after its build: `baphomet-<build>.bin` for updating from the page and `baphomet-<build>-merged.bin` for a full flash. For an existing release, download the matching `.bin` from GitHub Releases. To build from source instead:
+**Upgrading from 0.12.x?** The radio migrates your fish and any pending egg automatically. Older firmware cannot read the new save and may overwrite it. The settings export does not include pets.
+
+- **Existing installation** — Open **Settings → Firmware → Check for updates**. For manual upload, choose the exact [board profile](docs/companion-web.md#supported-boards) and download `baphomet-<build>.bin`.
+- **Full USB flash** — Use the matching `baphomet-<build>-merged.bin` at `0x0`. Back up your identity and settings first. Never upload a merged image through the browser.
+- **Smaller animal sets** — See [animal editions](docs/aquarium.md#animal-editions) for Water, Air, Land and classic DX.
+
+### Build from source
 
 1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
 2. From this folder, run `uv sync`.

@@ -4,11 +4,12 @@ Baphomet includes the pet system in all 57 web profiles. The 20 screenless profi
 
 ## Install
 
-Choose the exact board, memory and screen variant. T-Deck and T-Deck Plus use the same image. Back up the radio identity and settings before flashing. Verify the package with `sha256sum -c SHA256SUMS` from the unpacked directory.
+Choose the exact [board, memory and display variant](companion-web.md#supported-boards) on the [release page](https://github.com/nasticmc/baphomet/releases/latest). T-Deck and T-Deck Plus share an image. Back up the radio identity, channel keys and settings before flashing.
 
-- Existing Serenity with matching partitions — upload the application file in **updates** via the local firmware update control. Select the file for the running board. Leave power connected during reboot.
-- First installation over USB — use the corresponding USB image when supplied ending in `-merged.bin` at address `0x0` on ESP32-S3. Full flashing can replace partitions and data. Never upload a merged file through OTA. Follow Serenity’s local build guide for USB details.
-- Check the region and radio preset before transmitting. To return to stock, use the matching official Serenity OTA image.
+- **Standard Max** — Open **Settings → Firmware → Check for updates**, or manually upload the matching `baphomet-<build>.bin`. Keep power connected during reboot.
+- **Individual editions** — For the M5 or T-Deck, unpack the pet editions archive and open the folder for the edition you want. Use its non-merged file for manual upload. The same board filename appears in each folder. Automatic updates return you to Max.
+- **USB installation** — Follow the [flashing guide](local-builds.md). A full flash can replace partitions and data. Use `-merged.bin` only for USB.
+- **Verification** — Download the release checksum file alongside the images or use the checksum file inside the archive. Run `sha256sum --ignore-missing -c SHA256SUMS` from the matching directory and confirm the selected image passes.
 
 ## Animal editions
 
