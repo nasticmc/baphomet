@@ -22,14 +22,14 @@ The radio keeps its own identity: it isn't a separate repeater node.
 
 Supported boards
 ----------------
-The bridge is built into 42 of the 55 Serenity builds (the build names below,
+The bridge is built into 43 of the 56 Baphomet builds (the build names below,
 without "_companion_radio_web"):
 
   DakeFPV_2_4G_Nano_Pro, DFRobot_LoRaWAN_ESP32S3, Heltec_ct62, Heltec_E213,
   Heltec_E290, heltec_rc32, heltec_rc32_without_display, Heltec_T190,
   heltec_tracker_v2, Heltec_v2, Heltec_v3, heltec_v4, heltec_v4_r8,
   heltec_v4_r8_tft, heltec_v4_tft, Heltec_Wireless_Paper,
-  Heltec_Wireless_Tracker, Heltec_WSL3, LilyGo_TBeam_1W, LilyGo_TDeck,
+  Heltec_Wireless_Tracker, Heltec_WSL3, LilyGo_TBeam_1W, LilyGo_TBeam_1W_16MB, LilyGo_TDeck,
   LilyGo_TETH_Elite_sx1262, LilyGo_Tlora_C6, LilyGo_TLora_V2_1_1_6,
   M5Stack_Unit_C6L, Meshadventurer_sx1262, Meshadventurer_sx1268, Meshimi,
   meshnology_w12, RAK_3112, Station_G2, T_Beam_S3_Supreme_SX1262,
@@ -37,13 +37,15 @@ without "_companion_radio_web"):
   unified_esp32c3_lr1121_rx, Waveshare_S3_LR1121, WHY2025_badge, Xiao_C6,
   Xiao_S3, Xiao_S3_LoRa2021F33-2G4, Xiao_S3_WIO
 
-Not on these 13: they have a 1.25 MB app partition and the bridge (about
+The 16 MiB Station G3 also omits the bridge.
+
+Not on these 12: they have a 1.25 MB app partition and the bridge (about
 125-155 KB, mostly the TLS and WebSocket code ESP-IDF's MQTT client always
 links in) doesn't fit:
 
   Ebyte_EoRa-S3, Generic_E22_sx1262, Generic_E22_sx1268, LilyGo_T3S3_sx1262,
   LilyGo_T3S3_sx1276, nibble_screen_connect, nibble_zero_connect,
-  Station_G3_ESP32, Tenstar_C3_sx1262, Tenstar_C3_sx1268, ThinkNode_M2,
+  Tenstar_C3_sx1262, Tenstar_C3_sx1268, ThinkNode_M2,
   ThinkNode_M5, Xiao_C3
 
 Measured flash use with the bridge, for example: Heltec V3 42%, T-Beam 74%,

@@ -12,6 +12,13 @@ check = runpy.run_path("tools/check-ota.py")["check"]
 
 
 class BoardPetTests(unittest.TestCase):
+    def test_station_g3_only_builds_the_16mb_layout(self):
+        config = configparser.ConfigParser(interpolation=None)
+        config.read("variants/station_g3_esp32/platformio.ini")
+        targets = [s for s in config if s.startswith("env:")]
+        self.assertEqual(targets, ["env:Station_G3_ESP32_16MB_companion_radio_web"])
+        self.assertEqual(config[targets[0]]["board_build.partitions"], "default_16MB.csv")
+
     def test_all_web_targets_enable_pets(self):
         config = configparser.ConfigParser(interpolation=None, inline_comment_prefixes=(";",))
         config.read(["platformio.ini", *sorted(Path("variants").glob("*/platformio.ini"))])

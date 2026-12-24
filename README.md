@@ -6,6 +6,8 @@ MeshCore companion firmware for ESP32 boards with a chat page built in, for the 
 
 ![The Baphomet web companion's chat page in dark mode, showing a channel with sender-coloured messages and the composer](./docs/_assets/companion_web_chat_dark.png)
 
+The current source adds [egg adoption](docs/aquarium.md#adopt-an-external-egg), [care rewards and a guessing game](docs/aquarium.md#rewards-and-guess-game) and [shaded water animals](docs/aquarium.md#depth-view) after the 0.13.0 release. Back up your radio before testing. The upgraded pet save cannot be read by 0.13.0.
+
 ## What it does
 
 - **Wi-Fi with a setup fallback.** With no Wi-Fi saved, or when it can't connect for a minute, the radio opens an open network called `Baphomet-XXXX`. Join it and most phones pop up its sign-in page (or open `http://192.168.4.1/`), then enter your Wi-Fi details; the page then shows the radio's address on your network. It can also keep that network on all the time, with a WPA/WPA2 password, so devices can reach the radio away from your Wi-Fi.
@@ -50,7 +52,7 @@ The page follows the system's light or dark setting.
 
 ## Supported boards
 
-For new Station G3 and T-Beam 1W installs, choose the 16 MB builds. Existing devices need a [USB migration](docs/local-builds.md#station-g3-and-t-beam-1w-migration) to use the larger slots. Legacy OTA builds remain available.
+Station G3 now supports only the 16 MiB layout. Version 0.13.0 was the final legacy G3 release. For new T-Beam 1W installs choose 16 MiB as well. Devices using the older layouts need a [USB migration](docs/local-builds.md#station-g3-and-t-beam-1w-migration) to use the larger slots. The T-Beam 1W retains its legacy OTA build.
 
 There are web companion builds for 47 ESP32 boards (ESP32, ESP32-S3, ESP32-C3 and ESP32-C6), including:
 

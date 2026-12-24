@@ -80,7 +80,7 @@ None of these builds has been tested on hardware yet. They all compile, except t
 | Nibble Zero Connect | `nibble_zero_connect_companion_radio_web` | ESP32-S3 | 160 |  |
 | RAK3112 | `RAK_3112_companion_radio_web` | ESP32-S3 | 160 |  |
 | Station G2 | `Station_G2_companion_radio_web` | ESP32-S3 | 2,000 |  |
-| Station G3 (ESP32) | `Station_G3_ESP32_16MB_companion_radio_web`<br>`Station_G3_ESP32_companion_radio_web` | ESP32-S3 | 2,000 | 16 MiB for new installs. Second target for legacy OTA, with IP access instead of mDNS discovery. [Migration](local-builds.md#station-g3-and-t-beam-1w-migration) |
+| Station G3 (ESP32) | `Station_G3_ESP32_16MB_companion_radio_web` | ESP32-S3 | 2,000 | 16 MiB only. The old 4 MiB layout requires a USB migration before upgrading. [Migration](local-builds.md#station-g3-and-t-beam-1w-migration) |
 | Tenstar ESP32-C3 (SX1262 or SX1268) | `Tenstar_C3_sx1262_companion_radio_web`<br>`Tenstar_C3_sx1268_companion_radio_web` | ESP32-C3 | 160 | no screen |
 | ThinkNode M2 | `ThinkNode_M2_companion_radio_web` | ESP32-S3 | 160 |  |
 | ThinkNode M5 | `ThinkNode_M5_companion_radio_web` | ESP32-S3 | 160 | [E-ink and button controls](aquarium.md#radio-controls) |
@@ -207,6 +207,8 @@ The read-only request `GET /api/farscape?op=diagnostics` uses the web panel’s 
 When the radio has a previous firmware image recorded by its web updater, **Firmware** offers a restart into that image. Recordkeeping begins with updates installed by firmware that supports this feature. The previous image must still occupy the other OTA slot. Keep a compatible merged image handy for USB recovery.
 
 ## Aquarium
+
+The current development build adds [care rewards and a guessing game](aquarium.md#rewards-and-guess-game), [egg adoption](aquarium.md#adopt-an-external-egg) and a [depth view](aquarium.md#depth-view). These controls are newer than 0.13.0.
 
 **Appearance** lets you choose an animal, apply a hue to its body, markings or eyes, and randomise colours. [Animal editions](aquarium.md#animal-editions) explains the available sets, mystery eggs and how saved species work across firmware changes.
 
