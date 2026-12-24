@@ -74,6 +74,8 @@ The [full list](./docs/companion-web.md#supported-boards) gives each board's bui
 
 ### Build from source
 
+GitHub Actions builds firmware only when a release tag matching `v*` is pushed. Run `python3 tools/release_version.py` to check the expected tag. For a local build, follow the steps below.
+
 1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
 2. From this folder, run `uv sync`.
 3. Connect the board over USB and run:
