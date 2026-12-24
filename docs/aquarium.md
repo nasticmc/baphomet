@@ -1,19 +1,15 @@
 # Baphomet Aquarium
 
-Baphomet 0.14.0 adds egg adoption, the Guess game, reward timers and depth rendering. **Downgrading to 0.13.0 can erase your upgraded pet.**
+Baphomet 0.15.0 updates the artwork for all 76 animals and reduces idle redraws. It uses the same pet saves as 0.14.0. **Downgrading to 0.13.0 can erase your upgraded pet.**
 
 Baphomet includes the pet system in all 56 web profiles. The 20 screenless profiles use the browser. On radios with a display, open the tank on demand or show it in place of the idle clock. The clock and unread count remain visible on companion displays.
-
-## Development build after 0.14.0
-
-The updated catalogue, power settings and display timings below apply to the development build. [0.14.0 aquarium guide](https://github.com/nasticmc/baphomet/blob/v0.14.0-1.19.0/docs/aquarium.md) covers the published firmware.
 
 ## Install
 
 Choose the exact [board, memory and display variant](companion-web.md#supported-boards) on the [release page](https://github.com/nasticmc/baphomet/releases/latest). T-Deck and T-Deck Plus share an image. Back up the radio identity, channel keys and settings before flashing.
 
 - **Standard Max** — Open **Settings → Firmware → Check for updates**, or manually upload the matching `baphomet-<build>.bin`. Keep power connected during reboot.
-- **Individual editions** — For the M5 or T-Deck, unpack the [0.14.0 pet editions archive](https://raw.githubusercontent.com/nasticmc/baphomet/pet-builds/baphomet-0.14.0-pet-editions-M5-TDeck.zip) and open the folder for the edition you want. Use its non-merged file for manual upload. The same board filename appears in each folder. Automatic updates return you to Max.
+- **Individual editions** — For the M5 or T-Deck, unpack the [0.15.0 pet editions archive](https://raw.githubusercontent.com/nasticmc/baphomet/pet-builds/baphomet-0.15.0-pet-editions-M5-TDeck.zip) and open the folder for the edition you want. Use its non-merged file for manual upload. The same board filename appears in each folder. Automatic updates return you to Max.
 - **USB installation** — Follow the [flashing guide](local-builds.md). A full flash can replace partitions and data. Use `-merged.bin` only for USB.
 - **Verification** — Download the release checksum file alongside the images or use the checksum file inside the archive. Run `sha256sum --ignore-missing -c SHA256SUMS` from the matching directory and confirm the selected image passes.
 
@@ -35,7 +31,7 @@ See [building pet editions](local-builds.md#animal-editions) for individual firm
 - **Radio** — Open **Choose animal** below the tank. Select a habitat and then a species. A single-set build opens the species list directly. Choose **Back** to cancel. T-Deck users can press **0** to open the picker. Classic DX has one animal and skips the picker.
 - **Colour** — Use Change colour, Markings, Eyes and Surprise colours on the device. In the browser select a body part and use the slider to apply one of 240 hues. Monochrome screens use patterns. Colour choices still travel with the pet to compatible displays.
 - **Safety** — Finish visits and hatch any pending egg before changing species. Switching to firmware without the saved species shows that edition’s default while preserving the original choice. Return to Max to restore it. Applying another animal explicitly replaces the saved choice. Breeding requires the stored species to be available.
-- **Upgrading** — Baphomet 0.14.0 migrates versions 1–3 to version 4, preserving species, traits, pending eggs and progress. Version 4 adds reward timers, display preferences and the last completed adoption receipt. Firmware 0.13.0 and earlier cannot read version 4. Downgrading may overwrite the pet. This format is specific to Baphomet.
+- **Upgrading** — Baphomet 0.14.0 and later migrate versions 1–3 to version 4, preserving species, traits, pending eggs and progress. Version 4 adds reward timers, display preferences and the last completed adoption receipt. Firmware 0.13.0 and earlier cannot read version 4. Downgrading may overwrite the pet. This format is specific to Baphomet.
 
 [View all 76 animal sprites](./_assets/animal-catalogue.png)
 
@@ -101,7 +97,7 @@ On T-Deck cycle to **Depth view** or **Pixel view** under the tank. In the brows
 
 The WebUI caches the current pet, visitor and terrain. Switching tabs or hiding the browser pauses aquarium polling and animation. The system reduced-motion preference keeps the scene still between state updates.
 
-For battery testing, compare the same board on 0.14.0 and the development build. Match brightness, Wi-Fi signal and power setting, screen timeout and mesh traffic. Measure average current over at least 15 minutes each with the display off, showing the idle clock and showing the open tank. Repeat with [Wi-Fi power saving](companion-web.md#wi-fi-power-saving) set to Balanced and check chat latency and missed packets. Scheduled redraws and timer counts alone cannot predict battery life.
+For battery testing, compare the same board on 0.14.0 and 0.15.0. Match brightness, Wi-Fi signal and power setting, screen timeout and mesh traffic. Measure average current over at least 15 minutes each with the display off, showing the idle clock and showing the open tank. Repeat with [Wi-Fi power saving](companion-web.md#wi-fi-power-saving) set to Balanced and check chat latency and missed packets. Scheduled redraws and timer counts alone cannot predict battery life.
 
 These simulations use the firmware renderer. The M5 preview speeds up motion and shows only the tank area. Both previews compress growth and visiting into a few seconds.
 

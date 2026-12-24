@@ -6,7 +6,7 @@ MeshCore companion firmware for ESP32 boards with a chat page built in, for the 
 
 ![The Baphomet web companion's chat page in dark mode, showing a channel with sender-coloured messages and the composer](./docs/_assets/companion_web_chat_dark.png)
 
-Baphomet 0.14.0 adds [egg adoption](docs/aquarium.md#adopt-an-external-egg), [care rewards and a guessing game](docs/aquarium.md#rewards-and-guess-game) and [shaded water animals](docs/aquarium.md#depth-view). Back up your radio before upgrading. The upgraded pet save cannot be read by 0.13.0.
+Baphomet 0.15.0 updates [all 76 creatures](docs/_assets/animal-catalogue.png), reduces idle aquarium redraws and adds [Wi-Fi power saving](docs/companion-web.md#wi-fi-power-saving). Back up your radio before upgrading. The upgraded pet save cannot be read by 0.13.0.
 
 ## What it does
 
@@ -66,7 +66,7 @@ The [full list](./docs/companion-web.md#supported-boards) gives each board's bui
 
 ## Get the firmware
 
-[Download Baphomet 0.14.0 for MeshCore 1.19.0](https://github.com/nasticmc/baphomet/releases/tag/v0.14.0-1.19.0) or check [the latest release](https://github.com/nasticmc/baphomet/releases/latest). The standard images include all 76 animals. The WebUI includes [mesh diagnostics](docs/companion-web.md#mesh-diagnostics) and the device opens the aquarium first on supported displays when your pet is enabled.
+[Download Baphomet 0.15.0 for MeshCore 1.19.0](https://github.com/nasticmc/baphomet/releases/tag/v0.15.0-1.19.0) or check [the latest release](https://github.com/nasticmc/baphomet/releases/latest). The standard images include all 76 animals. The WebUI includes [mesh diagnostics](docs/companion-web.md#mesh-diagnostics) and the device opens the aquarium first on supported displays when your pet is enabled.
 
 **Upgrading from 0.12.x?** The radio migrates your fish and any pending egg automatically. Older firmware cannot read the new save and may overwrite it. The settings export does not include pets.
 
