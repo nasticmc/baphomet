@@ -11,7 +11,7 @@
 #endif
 
 #ifdef FARSCAPE_WEB
-#define SERENITY_VERSION "0.15.0"
+#define SERENITY_VERSION "0.16.0"
 #endif
 
 #ifndef FIRMWARE_VERSION

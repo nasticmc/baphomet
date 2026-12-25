@@ -10,10 +10,12 @@ Baphomet is MeshCore companion firmware for ESP32 boards with a chat page built 
 - [Raise a pet and visit another radio](./aquarium.md)
 - **Build and flash it:** [Build and Flash](./local-builds.md)
 
-## Baphomet 0.15.0
+## Baphomet 0.16.0
 
-[Download the firmware for MeshCore 1.19.0](https://github.com/nasticmc/baphomet/releases/tag/v0.15.0-1.19.0). Existing users can open **Settings → Firmware → Check for updates**. For a first installation, [find the exact board, memory and display variant](./companion-web.md#supported-boards) before flashing.
+[Download the firmware for MeshCore 1.19.0](https://github.com/nasticmc/baphomet/releases/tag/v0.16.0-1.19.0). Existing users can open **Settings → Firmware → Check for updates**. For a first installation, [find the exact board, memory and display variant](./companion-web.md#supported-boards) before flashing.
 
+- Contact changes now use a journal to reduce flash writes. Back up your radio before downgrading because earlier firmware ignores up to 64 recent changes.
+- The web companion caches unchanged pages and loads message history in batches.
 - Browse [the updated creature artwork](./_assets/animal-catalogue.png) and adjust [Wi-Fi power saving](./companion-web.md#wi-fi-power-saving). Idle aquarium displays now follow the clock interval.
 - [Adopt an egg](./aquarium.md#adopt-an-external-egg), earn care rewards, play Guess or try the new depth view. Firmware 0.13.0 cannot read an upgraded pet save.
 - Check signal quality, packet activity, routes, airtime and delivery outcomes in [Diagnostics](./companion-web.md#mesh-diagnostics).
