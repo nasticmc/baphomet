@@ -214,6 +214,7 @@ public:
 
   // To check if there is pending work
   bool hasPendingWork() const;
+  bool hasOutboundPackets() const { return _mgr->getOutboundTotal() > 0; }
 
 #if defined(FARSCAPE_WEB)
   // Farscape web interface (FarscapeWeb.cpp, MyMeshWeb.cpp). Main loop only.
@@ -284,6 +285,10 @@ private:
 #endif
   }
   void saveContacts();
+  // Before a restart asked for here: write what is still waiting.
+  void flushContacts() {
+    if (dirty_contacts_expiry) saveContacts();
+  }
 
   DataStore* _store;
   NodePrefs _prefs;

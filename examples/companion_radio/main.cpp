@@ -492,11 +492,13 @@ void loop() {
   if (!the_mesh.hasPendingWork()) {
 #if defined(NRF52_PLATFORM)
     board.sleep(0); // nrf ignores seconds param, sleeps whenever possible
-#elif defined(ARDUINO_ARCH_ESP32) && defined(SERENITY_PET)
-    // Give the idle task a turn between receive checks. Leave the radio listening.
-    delay(2);
 #endif
   }
+#if defined(ARDUINO_ARCH_ESP32) && defined(SERENITY_PET)
+  // Give the idle task a turn between receive checks. Leave the radio listening. A pending contact save has its own
+  // timer and queued packets are due at their own times, so neither is a reason to spin.
+  delay(the_mesh.hasOutboundPackets() ? 1 : 2);
+#endif
 
 #if defined(FARSCAPE_WEB)
   static bool farscape_net_started = false;

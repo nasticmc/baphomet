@@ -18,6 +18,7 @@ unpacked pages to the prepared source, as zlib builds can compress the same text
 Try the pages without a device using tools/companion-panel-mock.py.
 """
 import gzip
+import hashlib
 import pathlib
 import re
 import sys
@@ -34,7 +35,12 @@ def c_array(name: str, data: bytes) -> str:
     rows = [", ".join(f"0x{b:02x}" for b in data[i:i + 16]) for i in range(0, len(data), 16)]
     body = ",\n  ".join(rows)
     return (f"\nstatic const uint8_t {name}[] PROGMEM = {{\n  {body}\n}};\n"
-            f"static const size_t {name}Len = sizeof({name});\n")
+            f"static const size_t {name}Len = sizeof({name});\n"
+            f"static const char {name}Tag[] = {tag_literal(data)};  // ETag: changes with the page\n")
+
+
+def tag_literal(data: bytes) -> str:
+    return '"\\"' + hashlib.sha256(data).hexdigest()[:16] + '\\""'
 
 
 def page_bytes(filename) -> bytes:
@@ -80,6 +86,8 @@ def stored_pages(text: str) -> dict:
     pages = {}
     for name, body in re.findall(r"static const uint8_t (\w+)\[\] PROGMEM = \{(.*?)\};", text, re.S):
         data = bytes(int(h, 16) for h in re.findall(r"0x([0-9a-f]{2})", body))
+        if f"{name}Tag[] = {tag_literal(data)};" not in text:
+            continue  # a stale tag would leave browsers on the old page
         pages[name] = gzip.decompress(data)
     return pages
 

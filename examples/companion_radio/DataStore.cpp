@@ -7,7 +7,10 @@
   #define MAX_BLOBRECS 20
 #endif
 
-DataStore::DataStore(FILESYSTEM& fs, mesh::RTCClock& clock) : _fs(&fs), _fsExtra(nullptr), _clock(&clock),
+#define CONTACTS_FILE       "/contacts3"
+#define CONTACTS_JOURNAL    "/contacts3j"
+
+DataStore::DataStore(FILESYSTEM& fs, mesh::RTCClock& clock) : _contacts_file(CONTACTS_FILE, CONTACTS_JOURNAL), _fs(&fs), _fsExtra(nullptr), _clock(&clock),
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
     identity_store(fs, "")
 #elif defined(RP2040_PLATFORM)
@@ -19,7 +22,7 @@ DataStore::DataStore(FILESYSTEM& fs, mesh::RTCClock& clock) : _fs(&fs), _fsExtra
 }
 
 #if defined(EXTRAFS) || defined(QSPIFLASH)
-DataStore::DataStore(FILESYSTEM& fs, FILESYSTEM& fsExtra, mesh::RTCClock& clock) : _fs(&fs), _fsExtra(&fsExtra), _clock(&clock),
+DataStore::DataStore(FILESYSTEM& fs, FILESYSTEM& fsExtra, mesh::RTCClock& clock) : _contacts_file(CONTACTS_FILE, CONTACTS_JOURNAL), _fs(&fs), _fsExtra(&fsExtra), _clock(&clock),
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
     identity_store(fs, "")
 #elif defined(RP2040_PLATFORM)
@@ -256,68 +259,97 @@ bool DataStore::savePrefs(NodePrefs& _prefs) {
   return false;
 }
 
-void DataStore::loadContacts(DataStoreHost* host) {
-File file = openRead(_getContactsChannelsFS(), "/contacts3");
-    if (file) {
-      bool full = false;
-      while (!full) {
-        ContactInfo c;
-        uint8_t pub_key[32];
-        uint8_t unused;
-
-        bool success = (file.read(pub_key, 32) == 32);
-        success = success && (file.read((uint8_t *)&c.name, 32) == 32);
-        success = success && (file.read(&c.type, 1) == 1);
-        success = success && (file.read(&c.flags, 1) == 1);
-        success = success && (file.read(&unused, 1) == 1);
-        success = success && (file.read((uint8_t *)&c.sync_since, 4) == 4); // was 'reserved'
-        success = success && (file.read((uint8_t *)&c.out_path_len, 1) == 1);
-        success = success && (file.read((uint8_t *)&c.last_advert_timestamp, 4) == 4);
-        success = success && (file.read(c.out_path, 64) == 64);
-        success = success && (file.read((uint8_t *)&c.lastmod, 4) == 4);
-        success = success && (file.read((uint8_t *)&c.gps_lat, 4) == 4);
-        success = success && (file.read((uint8_t *)&c.gps_lon, 4) == 4);
-
-        if (!success) break; // EOF
-
-        c.id = mesh::Identity(pub_key);
-        if (!host->onContactLoaded(c)) full = true;
-      }
-      file.close();
-    }
+File ContactsFS::openRead(const char* filename) {
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
+  return fs->open(filename, FILE_O_READ);
+#elif defined(RP2040_PLATFORM)
+  return fs->open(filename, "r");
+#else
+  return fs->open(filename, "r", false);
+#endif
 }
 
-void DataStore::saveContacts(DataStoreHost* host, bool (*filter)(const ContactInfo& c)) {
-  File file = openWrite(_getContactsChannelsFS(), "/contacts3");
-  if (file) {
-    uint32_t idx = 0;
+File ContactsFS::openWrite(const char* filename) {
+  return ::openWrite(fs, filename);
+}
+
+File ContactsFS::openAppend(const char* filename) {
+#if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
+  return fs->open(filename, FILE_O_WRITE);   // opens at the end
+#else
+  return fs->open(filename, "a");
+#endif
+}
+
+// Copies a field in or out of a record, and moves on to the next
+template <typename T>
+static void getField(const uint8_t*& rec, T& field) {
+  memcpy((void *) &field, rec, sizeof(field));
+  rec += sizeof(field);
+}
+template <typename T>
+static void putField(uint8_t*& rec, const T& field) {
+  memcpy(rec, (const void *) &field, sizeof(field));
+  rec += sizeof(field);
+}
+
+static void readContactRec(const uint8_t* rec, ContactInfo& c) {
+  uint8_t pub_key[32];
+  uint8_t unused;
+  getField(rec, pub_key);
+  getField(rec, c.name);
+  getField(rec, c.type);
+  getField(rec, c.flags);
+  getField(rec, unused);
+  getField(rec, c.sync_since);  // was 'reserved'
+  getField(rec, c.out_path_len);
+  getField(rec, c.last_advert_timestamp);
+  getField(rec, c.out_path);
+  getField(rec, c.lastmod);
+  getField(rec, c.gps_lat);
+  getField(rec, c.gps_lon);
+  c.id = mesh::Identity(pub_key);
+}
+
+static void writeContactRec(uint8_t* rec, const ContactInfo& c) {
+  static_assert(sizeof(c.id.pub_key) + sizeof(c.name) + 1 + 1 + 1 + 4 + 1 + 4 + sizeof(c.out_path) + 4 + 4 + 4 == CONTACT_REC_SIZE,
+                "the contacts file format can't change");
+  uint8_t unused = 0;
+  putField(rec, c.id.pub_key);
+  putField(rec, c.name);
+  putField(rec, c.type);
+  putField(rec, c.flags);
+  putField(rec, unused);
+  putField(rec, c.sync_since);
+  putField(rec, c.out_path_len);
+  putField(rec, c.last_advert_timestamp);
+  putField(rec, c.out_path);
+  putField(rec, c.lastmod);
+  putField(rec, c.gps_lat);
+  putField(rec, c.gps_lon);
+}
+
+void DataStore::loadContacts(DataStoreHost* host) {
+  ContactsFS fs = { _contactsOnPrimary ? _fs : _getContactsChannelsFS() };
+  _contacts_file.load(fs, [host](const uint8_t* rec) {
     ContactInfo c;
-    uint8_t unused = 0;
+    readContactRec(rec, c);
+    return host->onContactLoaded(c);
+  });
+}
 
+bool DataStore::saveContacts(DataStoreHost* host, bool (*filter)(const ContactInfo& c)) {
+  ContactsFS fs = { _contactsOnPrimary ? _fs : _getContactsChannelsFS() };
+  return _contacts_file.save(fs, [host, filter](uint32_t& idx, uint8_t* rec) {
+    ContactInfo c;
     while (host->getContactForSave(idx, c)) {
-      if (filter && !filter(c)) {
-        idx++;  // advance to next contact
-        continue;
-      }
-      bool success = (file.write(c.id.pub_key, 32) == 32);
-      success = success && (file.write((uint8_t *)&c.name, 32) == 32);
-      success = success && (file.write(&c.type, 1) == 1);
-      success = success && (file.write(&c.flags, 1) == 1);
-      success = success && (file.write(&unused, 1) == 1);
-      success = success && (file.write((uint8_t *)&c.sync_since, 4) == 4);
-      success = success && (file.write((uint8_t *)&c.out_path_len, 1) == 1);
-      success = success && (file.write((uint8_t *)&c.last_advert_timestamp, 4) == 4);
-      success = success && (file.write(c.out_path, 64) == 64);
-      success = success && (file.write((uint8_t *)&c.lastmod, 4) == 4);
-      success = success && (file.write((uint8_t *)&c.gps_lat, 4) == 4);
-      success = success && (file.write((uint8_t *)&c.gps_lon, 4) == 4);
-
-      if (!success) break; // write failed
-
       idx++;  // advance to next contact
+      if (filter && !filter(c)) continue;
+      writeContactRec(rec, c);
+      return true;
     }
-    file.close();
-  }
+    return false;
+  });
 }
 
 void DataStore::loadChannels(DataStoreHost* host) {
@@ -413,23 +445,8 @@ void DataStore::migrateToSecondaryFS() {
     _fs->remove("/adv_blobs");
     }
   }
-  if (!_fsExtra->exists("/contacts3")) {
-    if (_fs->exists("/contacts3")) {
-      File oldFile = openRead(_fs, "/contacts3");
-      File newFile = openWrite(_fsExtra, "/contacts3");
-
-      if (oldFile && newFile) {
-        uint8_t buf[64];
-        int n;
-        while ((n = oldFile.read(buf, sizeof(buf))) > 0) {
-          newFile.write(buf, n);
-        }
-      }
-      if (oldFile) oldFile.close();
-      if (newFile) newFile.close();
-      _fs->remove("/contacts3");
-    }
-  }
+  ContactsFS primary = { _fs }, secondary = { _fsExtra };
+  _contactsOnPrimary = !_contacts_file.migrate(primary, secondary);
   if (!_fsExtra->exists("/channels2")) {
     if (_fs->exists("/channels2")) {
       File oldFile = openRead(_fs, "/channels2");
@@ -483,9 +500,6 @@ void DataStore::migrateToSecondaryFS() {
   // remove files from where they should not be anymore
   if (_fs->exists("/adv_blobs")) {
     _fs->remove("/adv_blobs");
-  }
-  if (_fs->exists("/contacts3")) {
-    _fs->remove("/contacts3");
   }
   if (_fs->exists("/channels2")) {
     _fs->remove("/channels2");
