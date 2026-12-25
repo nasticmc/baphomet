@@ -116,6 +116,8 @@ public:
   int historyCapacity() const { return _capacity; }
   int historyCount() const { return _count; }
   const FarscapeMsg* historyAt(int i) const;  // 0 = oldest
+  // Up to `max` messages changed after `cursor`, oldest change first. Returns how many.
+  int changedAfter(uint32_t cursor, const FarscapeMsg** out, int max) const;
   bool passwordRequired() const { return _password[0] != 0; }
   NetworkService& network() { return _network; }
   // Time zone for the radio and web companion, in minutes east of UTC.

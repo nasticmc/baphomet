@@ -224,6 +224,22 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_page(self, name):
+        """As sendCachedPage: the browser keeps the page and asks each time whether it changed."""
+        data = (PAGES / name).read_bytes()
+        tag = '"' + hashlib.sha256(data).hexdigest()[:16] + '"'
+        same = tag in self.headers.get("If-None-Match", "")
+        self.protocol_version = "HTTP/1.1"  # as the radio answers; browsers ignore an ETag from HTTP/1.0
+        self.send_response(304 if same else 200)
+        self.send_header("Connection", "close")
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("ETag", tag)
+        self.send_header("Content-Length", "0" if same else str(len(data)))
+        self.end_headers()
+        if not same:
+            self.wfile.write(data)
+
     def authed(self):
         return dev["token"] and self.headers.get("X-Auth-Token") == dev["token"]
 
@@ -276,11 +292,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/" and self.portal_answer(url.path):
             return
         if url.path == "/":
-            return self.send(200, (PAGES / "login.html").read_bytes(), "text/html; charset=utf-8")
+            return self.send_page("login.html")
         if url.path == "/portal":
             return self.send(200, (PAGES / "portal.html").read_bytes(), "text/html; charset=utf-8")
         if url.path == "/app":
-            return self.send(200, (PAGES / "app.html").read_bytes(), "text/html; charset=utf-8")
+            return self.send_page("app.html")
         if url.path == "/mqtt":
             if not dev["mqtt"]["unlocked"]:
                 return self.send(404, b"Not found", "text/plain")

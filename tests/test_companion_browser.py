@@ -146,6 +146,72 @@ class CompanionBrowserTests(unittest.TestCase):
                 self.assertEqual(self.mock.dev["reads"]["d"][key[:16]], msg["seq"])
                 page.close()
 
+    def test_page_is_kept_by_the_browser(self):
+        context = self.browser.new_context()
+        self.addCleanup(context.close)
+        page = context.new_page()
+        first = context.request.get(self.base + "/app")
+        self.assertEqual(first.headers["cache-control"], "no-cache")
+        tag = first.headers["etag"]
+        again = context.request.get(self.base + "/app", headers={"If-None-Match": tag})
+        self.assertEqual((again.status, again.body()), (304, b""))
+        self.assertEqual(context.request.get(self.base + "/app", headers={"If-None-Match": '"old"'}).status, 200)
+        # the browser asks again by itself, and still shows the page (routes would turn its cache off)
+        client = context.new_cdp_session(page)
+        client.send("Network.enable")
+        client.send("Network.setBlockedURLs", {"urls": ["https://*"]})
+        page.goto(self.base + "/app")
+        page.goto("about:blank")
+        statuses = []
+        client.on("Network.responseReceivedExtraInfo", lambda e: statuses.append(e["statusCode"]))
+        page.goto(self.base + "/app")
+        page.wait_for_selector('.conv[data-key="c:0"]')
+        self.assertIn(304, statuses)
+
+    def test_only_changes_to_the_open_chat_redraw_it(self):
+        for touch in (False, True):
+            with self.subTest(touch=touch):
+                page = self.browser.new_page(has_touch=touch, is_mobile=touch,
+                                             viewport={"width": 375 if touch else 1200, "height": 790})
+                self.addCleanup(page.close)
+                page.set_default_timeout(12000)
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.route("https://**/*", lambda route: route.abort())
+                click = page.tap if touch else page.click
+                key = self.mock.CONTACTS[0]["key"]
+                with self.mock.lock:
+                    self.mock.add(ch=0, name="Alice", text="Already here")
+                page.goto(self.base + "/")
+                click('.conv[data-key="c:0"]')
+                page.wait_for_selector("#msgs .text")
+                page.evaluate("document.querySelector('#msgs .text').kept = true")
+                kept = "!!document.querySelector('#msgs .text').kept"
+                other, own = f"Elsewhere {touch}", f"Here {touch}"
+                with self.mock.lock:
+                    self.mock.add(peer=key, name="Alice", text=other)
+                page.locator(".conv").filter(has_text=other).first.wait_for(state="attached")
+                self.assertTrue(page.evaluate(kept))
+                with self.mock.lock:
+                    self.mock.add(ch=0, name="Alice", text=own)
+                page.locator("#msgs .text").filter(has_text=own).wait_for()
+                self.assertFalse(errors)
+                page.close()
+
+    def test_copy_reports_back(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.set_default_timeout(8000)
+        page.route("https://**/*", lambda route: route.abort())
+        # a LAN device has no secure context, so no clipboard API
+        page.route("http://node.test/**", lambda route: route.fulfill(
+            response=route.fetch(url=route.request.url.replace("http://node.test", self.base))))
+        page.goto("http://node.test/")
+        page.click("#tabDiagnostics")
+        page.wait_for_selector("#diagLog td")
+        page.click("#diagCopy")
+        page.get_by_text("copied", exact=False).first.wait_for()
+
     def test_diagnostics(self):
         for touch in (False, True):
             with self.subTest(touch=touch):

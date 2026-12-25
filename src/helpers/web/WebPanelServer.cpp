@@ -39,7 +39,6 @@ constexpr size_t kWebPasswordBufferSize = 80;
 constexpr size_t kWebCommandBufferSize = 192;
 constexpr size_t kWebReplyBufferSize = 256;
 constexpr size_t kWebQueryBufferSize = 160;
-constexpr size_t kWebPageChunkSize = 768;
 constexpr size_t kWebFirmwareChunkSize = 4096;
 constexpr unsigned long kWebIdleTimeoutMs = WEB_PANEL_IDLE_TIMEOUT_MS;
   #define WEB_PANEL_LOG(...) do { } while (0)
@@ -103,22 +102,24 @@ esp_err_t sendChunk(httpd_req_t* req, const char* text) {
   return httpd_resp_sendstr_chunk(req, text != nullptr ? text : "");
 }
 
-// Sends a page stored gzipped. Every browser the page supports accepts gzip.
+// Sends a page stored gzipped, straight from flash. Every browser the page supports accepts gzip.
 esp_err_t sendGzipPage(httpd_req_t* req, const uint8_t* data, size_t len) {
   httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
-  const char* text = reinterpret_cast<const char*>(data);
-  size_t offset = 0;
-  while (offset < len) {
-    const size_t chunk_len = ((len - offset) > kWebPageChunkSize) ? kWebPageChunkSize : (len - offset);
-    if (httpd_resp_send_chunk(req, &text[offset], chunk_len) != ESP_OK) {
-      httpd_resp_send_chunk(req, nullptr, 0);
-      return ESP_FAIL;
-    }
-    offset += chunk_len;
-  }
-  return httpd_resp_send_chunk(req, nullptr, 0);
+  return httpd_resp_send(req, reinterpret_cast<const char*>(data), len);
 }
 
+// The same for a page the browser may keep. It asks each time ("no-cache"), and gets the page again only when a
+// firmware update has changed it.
+esp_err_t sendCachedPage(httpd_req_t* req, const uint8_t* data, size_t len, const char* etag) {
+  httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+  httpd_resp_set_hdr(req, "ETag", etag);
+  char seen[64];
+  if (httpd_req_get_hdr_value_str(req, "If-None-Match", seen, sizeof(seen)) == ESP_OK && strstr(seen, etag) != nullptr) {
+    httpd_resp_set_status(req, "304 Not Modified");
+    return httpd_resp_send(req, nullptr, 0);
+  }
+  return sendGzipPage(req, data, len);
+}
 
 // ---------- captive portal (the open setup network)
 
@@ -352,9 +353,9 @@ esp_err_t WebPanelServer::handleIndex(httpd_req_t* req) {
   }
   ctx->self->noteActivity();
   httpd_resp_set_type(req, "text/html; charset=utf-8");
-  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
   markCloseAfterSend(req);
-  return finishAndClose(req, sendGzipPage(req, kCompanionPanelLoginGz, kCompanionPanelLoginGzLen));
+  return finishAndClose(req, sendCachedPage(req, kCompanionPanelLoginGz, kCompanionPanelLoginGzLen,
+                                            kCompanionPanelLoginGzTag));
 }
 
 esp_err_t WebPanelServer::handlePortal(httpd_req_t* req) {
@@ -472,9 +473,9 @@ esp_err_t WebPanelServer::handleApp(httpd_req_t* req) {
   }
   ctx->self->noteActivity();
   httpd_resp_set_type(req, "text/html; charset=utf-8");
-  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
   markCloseAfterSend(req);
-  return finishAndClose(req, sendGzipPage(req, kCompanionPanelAppGz, kCompanionPanelAppGzLen));
+  return finishAndClose(req, sendCachedPage(req, kCompanionPanelAppGz, kCompanionPanelAppGzLen,
+                                            kCompanionPanelAppGzTag));
 }
 
 esp_err_t WebPanelServer::handleLogin(httpd_req_t* req) {

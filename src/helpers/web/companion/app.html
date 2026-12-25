@@ -726,10 +726,10 @@ nav button[aria-pressed=true]{background:var(--active)}
       var ok = false;
       try { ok = document.execCommand("copy"); } catch (e) {}
       document.body.removeChild(box);
-      done(ok);
+      if (done) done(ok);
     }
     // The clipboard API needs HTTPS; on the device's plain HTTP the old way does the work.
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { done(true); }, old);
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { if (done) done(true); }, old);
     else old();
   }
   $("movedCopy").addEventListener("click", function () {
@@ -792,6 +792,20 @@ nav button[aria-pressed=true]{background:var(--active)}
 
   // ---------- messages
   var polling = false;
+  // What changed since the last redraw. A long history arrives in many pages, and an open conversation is redrawn
+  // only when one of its own messages changed, which also leaves an open message's buttons and a selection alone.
+  var listDirty = false, chatDirty = false, drawnAt = 0;
+  function redraw() {
+    if (!listDirty) return;
+    var chat = chatDirty;
+    listDirty = chatDirty = false;
+    drawnAt = Date.now();
+    persist();
+    if (refreshBubble) refreshBubble();
+    if (state) health();
+    renderConversations();
+    if (current && chat) renderMessages();
+  }
   function poll() {
     if (polling) return Promise.resolve();
     polling = true;
@@ -804,17 +818,18 @@ nav button[aria-pressed=true]{background:var(--active)}
         store.cursor = 0;
         if (since !== 0) { polling = false; return poll(); }
       }
-      var changed = false, removed = false, sound = 0;
+      var removed = false, sound = 0;
+      function changed(m) { listDirty = true; if (convKey(m) === current) chatDirty = true; }
       r.items.forEach(function (it) {
         var id = r.boot + ":" + it.seq;
         var m = byId[id];
         if (it.del) {
           // its conversation's history was deleted (here or from another browser)
-          if (m) { delete byId[id]; removed = changed = true; }
+          if (m) { delete byId[id]; removed = true; changed(m); }
           return;
         }
         if (m) {
-          if (m.st !== it.st) { m.st = it.st; m.delivered=it.delivered; changed = true; }
+          if (m.st !== it.st) { m.st = it.st; m.delivered=it.delivered; changed(m); }
           return;
         }
         m = { id: id, n: ++store.n, ts: it.ts, out: it.out, st: it.st, name: it.name, text: it.text, at: Date.now() };
@@ -823,12 +838,12 @@ nav button[aria-pressed=true]{background:var(--active)}
         if (caughtUp && !m.out) sound = (m.ch!=null ? prefs.chTone : prefs.dmTone) || sound;
         store.msgs.push(m);
         byId[id] = m;
-        changed = true;
+        changed(m);
       });
       // Compact once per batch when another client clears a long conversation.
       if (removed) store.msgs = store.msgs.filter(function (m) { return byId[m.id] === m; });
       store.cursor = r.cursor;
-      if (changed) { persist(); if(refreshBubble)refreshBubble(); if(state)health(); renderConversations(); if (current) renderMessages();  }
+      if (!r.more || Date.now() - drawnAt > 1000) redraw();
       // channels or settings changed by a MeshCore app, the device's screen or another browser
       if (state && r.cfg != null && r.cfg !== state.cfg) { state.cfg = r.cfg; loadState(); }
       // contacts added, removed or changed (renamed, a favourite, a new route or advert) in an app or on the radio
@@ -841,17 +856,17 @@ nav button[aria-pressed=true]{background:var(--active)}
       if(sound)tone(sound);
       if (r.more) return poll();
       caughtUp=true;
-    }).catch(function () { polling = false; online = false; setPill(); });
+    }).catch(function () { polling = false; online = false; redraw(); setPill(); });
   }
 
   // ---------- conversation list
   function conversations() {
-    var map = {};
+    var map = {}, slots = {};
     function ensure(key) { return map[key] || (map[key] = { key: key, last: null, unread: 0 }); }
-    if (state) state.channels.forEach(function (c) { ensure("c:" + c.i); });
+    if (state) state.channels.forEach(function (c) { slots[c.i] = true; ensure("c:" + c.i); });
     store.msgs.forEach(function (m) {
       var k = convKey(m);
-      if (m.ch != null && state && !state.channels.some(function (c) { return c.i === m.ch; })) return;
+      if (m.ch != null && state && !slots[m.ch]) return;
       var c = ensure(k);
       c.last = m;
       if (!m.out && m.n > (store.lastSeen[k] || 0) && k !== current && !readOnDevice(m, k)) c.unread++;
@@ -1119,15 +1134,6 @@ nav button[aria-pressed=true]{background:var(--active)}
     var maxN = list.length ? list[list.length - 1].n : 0;
     if (maxN > (store.lastSeen[current] || 0)) { store.lastSeen[current] = maxN; persist(); }
     sendRead(current);
-  }
-  function copyText(text) {
-    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).catch(function () { fallbackCopy(text); }); }
-    else fallbackCopy(text);
-  }
-  function fallbackCopy(text) {
-    var t = el("textarea"); t.value = text; document.body.appendChild(t); t.select();
-    try { document.execCommand("copy"); } catch (e) {}
-    document.body.removeChild(t);
   }
   function insertText(s) {
     var t = $("text");
