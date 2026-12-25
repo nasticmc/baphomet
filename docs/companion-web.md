@@ -178,6 +178,8 @@ The device can keep its **Baphomet-XXXX** network up all the time, alongside you
 
     Contacts you add with **＋** are saved whatever these say, as long as there's room.
 
+    Contacts are kept in `/contacts3`. The last few changes (up to 64) go to `/contacts3j` instead, so hearing an advert writes one contact to flash rather than all of them. Firmware from before this was added reads only `/contacts3`: after going back to it, those last changes are missing until the nodes are heard again.
+
 ### Search, contacts and messages
 
 Search Chats by message text or conversation name. A conversation's menu lets you pin it, favourite a contact, or assign a contact group. Find groups by name in Contacts. Pins, browser favourites, group labels and alert preferences are stored in the current browser.
@@ -319,6 +321,7 @@ Wi-Fi settings from an earlier `*_companion_radio_wifi` build are kept.
 - By default anyone who can reach the page can read and send messages, change settings and install firmware. Set a web password to restrict access. Keep the device off the public internet.
 - The setup network has no Wi-Fi password, so the Wi-Fi password you enter there can be read by anyone nearby who is watching. It only opens while Wi-Fi isn't working; set Wi-Fi up somewhere private, and change your Wi-Fi password if you think someone was listening.
 - Kept on, the device's network has a password because anyone on it could otherwise use the radio: the MeshCore app connection on port 5000 has no password of its own. It allows WPA as well as WPA2 for old devices; WPA is weaker, so use a long password you don't use anywhere else.
+- The browser keeps a copy of the page, and asks the device each time whether it has changed. After a firmware update it gets the new one.
 - The device dropped HTTPS so the memory a TLS session needs can hold message history instead (see the boards table above).
 - Browsers signed in at the same time share one session. It ends after 15 minutes with no page open. Setting, changing or removing the password ends the shared session.
 
