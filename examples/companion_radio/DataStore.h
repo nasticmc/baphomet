@@ -4,6 +4,7 @@
 #include <helpers/ContactInfo.h>
 #include <helpers/ChannelDetails.h>
 #include <helpers/CompanionNodePrefs.h>
+#include "ContactsFile.h"
 
 class DataStoreHost {
 public:
@@ -13,7 +14,19 @@ public:
   virtual bool getChannelForSave(uint8_t channel_idx, ChannelDetails& ch) =0;
 };
 
+// The file system calls ContactsFile needs, which differ by platform
+struct ContactsFS {
+  FILESYSTEM* fs;
+  File openRead(const char* filename);
+  File openWrite(const char* filename);
+  File openAppend(const char* filename);
+  void remove(const char* filename) { if (fs->exists(filename)) fs->remove(filename); }
+};
+
+#define CONTACT_REC_SIZE    152
+
 class DataStore {
+  ContactsFile<ContactsFS, CONTACT_REC_SIZE> _contacts_file;
   FILESYSTEM* _fs;
   FILESYSTEM* _fsExtra;
   mesh::RTCClock* _clock;
