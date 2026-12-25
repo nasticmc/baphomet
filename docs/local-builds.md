@@ -95,6 +95,10 @@ Try the page without a device, with made-up contacts and traffic, at `http://127
 python3 tools/companion-panel-mock.py
 ```
 
+## TLS
+
+The firmware makes no TLS connections, but ESP-IDF's MQTT client links its TLS code anyway. `examples/companion_radio/NoTls.cpp` stands in for it on ESP-IDF 4 boards, which saves about 100 KB of flash on builds with the MQTT bridge. Remove that file before adding anything that connects with `https://` or `mqtts://`, as those connections fail while it's there.
+
 ## Adding a board
 
 Each board's `variants/<board>/platformio.ini` has its shared settings and one or more `*_companion_radio_web` builds. To add an ESP32 board, start from the build of a similar board (same chip, and PSRAM or not) and change `extends` and the board-specific flags. A board needs Wi-Fi, so ESP32, ESP32-S3, ESP32-C3 and ESP32-C6 boards can be added; nRF52 and RP2040 boards can't.
