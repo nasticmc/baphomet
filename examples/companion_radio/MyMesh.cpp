@@ -1636,9 +1636,7 @@ void MyMesh::handleCmdFrame(size_t len) {
       writeOKFrame();
     }
   } else if (cmd_frame[0] == CMD_REBOOT && memcmp(&cmd_frame[1], "reboot", 6) == 0) {
-    if (dirty_contacts_expiry) { // is there are pending dirty contacts write needed?
-      saveContacts();
-    }
+    flushContacts(); // is there are pending dirty contacts write needed?
     board.reboot();
   } else if (cmd_frame[0] == CMD_GET_BATT_AND_STORAGE) {
     uint8_t reply[11];
@@ -1671,6 +1669,7 @@ void MyMesh::handleCmdFrame(size_t len) {
           self_id = identity;
           writeOKFrame();
           // re-load contacts, to invalidate ecdh shared_secrets
+          flushContacts();
           resetContacts();
           _store->loadContacts(this);
         } else {
@@ -2238,11 +2237,13 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
   }
 
   if (strcmp(command, "reboot") == 0) {
+    flushContacts();
     board.reboot(); // doesn't return
     return true;
   }
 
   if (strcmp(command, "poweroff") == 0 || strcmp(command, "shutdown") == 0) {
+    flushContacts();
     board.powerOff(); // doesn't return
     return true;
   }
@@ -2784,7 +2785,10 @@ void MyMesh::loop() {
 
 #if defined(FARSCAPE_WEB)
   farscape.loop();
-  if (rollback_at && (int32_t)(millis() - rollback_at) >= 0) board.reboot();
+  if (rollback_at && (int32_t)(millis() - rollback_at) >= 0) {
+    flushContacts();
+    board.reboot();
+  }
   if (replyTo[0]) sendAwayReply();
 #endif
 #if defined(FARSCAPE_WEB) && defined(FARSCAPE_MQTT_BRIDGE)
