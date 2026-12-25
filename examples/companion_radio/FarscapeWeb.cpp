@@ -201,6 +201,11 @@ const FarscapeMsg* FarscapeWeb::historyAt(int i) const {
   return &_history[(_head + i) % _capacity];
 }
 
+int FarscapeWeb::changedAfter(uint32_t cursor, const FarscapeMsg** out, int max) const {
+  if (cursor >= _rev) return 0;  // nothing new, as most polls find
+  return history::changedAfter(_history, _head, _count, _capacity, cursor, out, max);
+}
+
 void FarscapeWeb::reception(int rssi, float snr, uint8_t hops) {
   if (!_count) return;
   FarscapeMsg& m = _history[(_head + _count - 1) % _capacity];
@@ -587,7 +592,7 @@ bool FarscapeWeb::handleCommand(const char* command, char* reply, size_t reply_s
   } else if (strcmp(command, "get setup.ap") == 0) {
     _network.formatSetupApReply(reply, reply_size);
   } else if (strcmp(command, "set setup.ap on") == 0 || strcmp(command, "set setup.ap off") == 0) {
-    snprintf(reply, reply_size, "%s", _network.setSetupApEnabled(command[13] == 'n') ? "OK" : "Err - save failed");
+    snprintf(reply, reply_size, "%s", _network.setSetupApEnabled(command[14] == 'n') ? "OK" : "Err - save failed");
   } else if (strcmp(command, "set setup.ap always") == 0) {
     snprintf(reply, reply_size, "%s",
              !_network.hasApPassword()      ? "Err - set setup.ap.pwd first (8 to 63 characters)"

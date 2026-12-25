@@ -173,6 +173,15 @@ bool isValidUtf8(const char* s, size_t len) {
   return len == 0 || mesh::validUtf8PrefixLength(s, len) == len;
 }
 
+// The slot in "c<slot>", or -1. Out-of-range numbers must not wrap round to another channel.
+int channelSlot(const char* to) {
+  const char* digits = to + 1;
+  const size_t n = strlen(digits);
+  if (to[0] != 'c' || n == 0 || n > 3 || strspn(digits, "0123456789") != n) return -1;
+  const int slot = atoi(digits);
+  return slot < MAX_GROUP_CHANNELS ? slot : -1;
+}
+
 const char* statusName(uint8_t st) {
   switch (st) {
     case FarscapeMsg::PENDING: return "pending";
@@ -196,9 +205,9 @@ const char* MyMesh::webSend(const char* to, const char* body, size_t body_len, i
   char text[MAX_TEXT_LEN + 1];
   const uint32_t ts = getRTCClock()->getCurrentTimeUnique();
   if (to[0] == 'c') {
-    int idx = atoi(&to[1]);
+    int idx = channelSlot(to);
     ChannelDetails ch;
-    if (!getChannel(idx, ch) || ch.name[0] == 0) {
+    if (idx < 0 || !getChannel(idx, ch) || ch.name[0] == 0) {
       *status = 404;
       return "no such channel";
     }
@@ -703,15 +712,16 @@ bool MyMesh::handleWebApi(bool is_post, const char* op, const char* query, const
     bool more = false;
     bool first = true;
     uint32_t cursor = since;
-    const int n = farscape.historyCount();
+    const FarscapeMsg* batch[32];  // about what one reply holds
+    int have = 0, used = 0;
     while (true) {
       // next message changed after `cursor`, in change order
-      const FarscapeMsg* next = nullptr;
-      for (int i = 0; i < n; i++) {
-        const FarscapeMsg* m = farscape.historyAt(i);
-        if (m->rev > cursor && (next == nullptr || m->rev < next->rev)) next = m;
+      if (used == have) {
+        have = farscape.changedAfter(cursor, batch, 32);
+        used = 0;
+        if (have == 0) break;
       }
-      if (next == nullptr) break;
+      const FarscapeMsg* next = batch[used++];
       size_t mk = j.mark();
       if (!first) j.raw(",");
       j.raw("{"); j.key("seq"); j.u32(next->seq);
@@ -895,8 +905,8 @@ bool MyMesh::handleWebApi(bool is_post, const char* op, const char* query, const
       error(j, status, 400, "missing conversation or seq");
       return true;
     }
-    if (to[0] == 'c' && to[1] != 0) {
-      farscape.markRead(true, (uint8_t)atoi(&to[1]), nullptr, seq);
+    if (channelSlot(to) >= 0) {
+      farscape.markRead(true, (uint8_t)channelSlot(to), nullptr, seq);
     } else {
       uint8_t key[PUB_KEY_SIZE];
       if (to[0] != 'd' || strlen(&to[1]) != 2 * PUB_KEY_SIZE || !mesh::Utils::fromHex(key, PUB_KEY_SIZE, &to[1])) {
@@ -1073,8 +1083,8 @@ bool MyMesh::handleWebApi(bool is_post, const char* op, const char* query, const
       error(j, status, 400, "missing conversation");
       return true;
     }
-    if (to[0] == 'c' && to[1] != 0) {
-      n = farscape.clearConversation(true, (uint8_t)atoi(&to[1]), nullptr);
+    if (channelSlot(to) >= 0) {
+      n = farscape.clearConversation(true, (uint8_t)channelSlot(to), nullptr);
     } else {
       uint8_t key[PUB_KEY_SIZE];
       if (to[0] != 'd' || strlen(&to[1]) != 2 * PUB_KEY_SIZE || !mesh::Utils::fromHex(key, PUB_KEY_SIZE, &to[1])) {

@@ -27,4 +27,22 @@ bool expirePending(Message* ring, int head, int count, int capacity, uint32_t no
   return waiting;
 }
 
+// Collects up to `max` messages changed after `cursor`, oldest change first, in one pass over the ring.
+// The ring is nearly in change order already, so almost every message is a plain append or a skip.
+template <typename Message>
+int changedAfter(const Message* ring, int head, int count, int capacity, uint32_t cursor, const Message** out,
+                 int max) {
+  int n = 0;
+  int at = head;
+  for (int i = 0; i < count; i++) {
+    const Message* m = &ring[at];
+    if (++at == capacity) at = 0;
+    if (m->rev <= cursor || (n == max && m->rev > out[n - 1]->rev)) continue;
+    int pos = n < max ? n++ : n - 1;  // when full, the newest change makes room
+    for (; pos > 0 && out[pos - 1]->rev > m->rev; pos--) out[pos] = out[pos - 1];
+    out[pos] = m;
+  }
+  return n;
+}
+
 }  // namespace history
