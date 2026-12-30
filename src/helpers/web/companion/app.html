@@ -9,8 +9,8 @@
 <link rel="icon" type="image/png" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/favicon.ico">
 <style>
-:root{--ink:#ebeff2;--muted:#b8c4cd;--surface:#202326;--input:#262e33;--button:#293238;--border:#52616b;--body:#13171a;--lane:#14181a;--bubble:#1f2529;--out:#28413d;--active:#294c70;--accent:#7cdbc2;--accent-ink:#0d1f1a;--bad:#ff8a80;--warn:#ffcc80;--ok:#7cdbc2}
-@media (prefers-color-scheme:light){:root{--ink:#1c2328;--muted:#4f5d66;--surface:#ffffff;--input:#f2f5f7;--button:#e6ecef;--border:#b9c4cc;--body:#e9eef1;--lane:#f5f8f9;--bubble:#ffffff;--out:#d6efe8;--active:#cfe1f3;--accent:#1f7a66;--accent-ink:#ffffff;--bad:#b3261e;--warn:#8a5a00;--ok:#1f7a66}}
+:root{--fine:#8ab4f8;--ink:#ebeff2;--muted:#b8c4cd;--surface:#202326;--input:#262e33;--button:#293238;--border:#52616b;--body:#13171a;--lane:#14181a;--bubble:#1f2529;--out:#28413d;--active:#294c70;--accent:#7cdbc2;--accent-ink:#0d1f1a;--bad:#ff8a80;--warn:#ffcc80;--ok:#7cdbc2}
+@media (prefers-color-scheme:light){:root{--fine:#1a66c2;--ink:#1c2328;--muted:#4f5d66;--surface:#ffffff;--input:#f2f5f7;--button:#e6ecef;--border:#b9c4cc;--body:#e9eef1;--lane:#f5f8f9;--bubble:#ffffff;--out:#d6efe8;--active:#cfe1f3;--accent:#1f7a66;--accent-ink:#ffffff;--bad:#b3261e;--warn:#8a5a00;--ok:#1f7a66}}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--body);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
@@ -197,23 +197,32 @@ nav button[aria-pressed=true]{background:var(--active)}
 #displayForm{margin-top:16px}#displayForm select{min-width:65px}
 .brand{display:block;width:100%;height:auto;filter:invert(1)}
 @media (prefers-color-scheme:light){.brand{filter:none}}
-#aquarium{justify-content:center}
-#tank{margin:0;max-width:840px}
-#tank h2,#tank .row h3{margin:0}
-#tank h2{font-size:22px}
-#reef{display:block;width:100%;border-radius:12px;background:linear-gradient(#124965,#092136)}
-#tank select{min-width:0;max-width:100%}
-#tank [hidden]{display:none!important}
-#tank .row{flex-wrap:wrap}
-#eggPeer{flex:1 1 155px}
-#animalControls .row{flex-wrap:wrap;gap:8px}
-#animalControls select{flex:1 1 112px}
-#petHue{width:100%;accent-color:var(--accent)}
-#petSwatch{display:inline-block;width:22px;height:22px;border-radius:50%}
-#petStats{margin:14px 0;line-height:1.6;font-variant-numeric:tabular-nums}
-#petStatus{color:var(--muted)}
-#petError:empty{display:none}
-#tank .row:last-child{margin-bottom:0}
+#survey{justify-content:center;font-variant-numeric:tabular-nums}
+#survey .page{margin:0;max-width:940px}
+#survey h2{margin:0;font-size:22px}
+#survey [hidden]{display:none!important}
+#survey .row{flex-wrap:wrap}
+#survey .row label.check{align-items:center}
+#surveyLog button{padding:6px 10px}
+#surveyForm input{flex:1 1 200px;min-width:0}
+#surveyNow{font-size:14px;color:var(--muted)}
+#surveyError:empty{display:none}
+#surveyBar{height:6px;border-radius:3px;background:var(--body);overflow:hidden;margin:12px 0}
+#surveyBar i{display:block;height:100%;width:0;background:var(--accent)}
+#surveyPlot{display:block;width:100%;height:auto;background:var(--body);border-radius:10px}
+#surveyPlot text{fill:var(--ink);font-size:12px}
+#surveyPlot .pt{cursor:pointer;stroke:var(--surface);stroke-width:2}
+.g0{--g:var(--bad)}.g1{--g:var(--warn)}.g2{--g:var(--fine)}.g3{--g:var(--ok)}
+.grade{white-space:nowrap;font-weight:600}
+.grade::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--g);margin-right:6px}
+.reading{border-top:1px solid var(--border);padding:12px 0}
+.reading>.row{margin-bottom:4px;gap:8px}
+.reading button{min-height:32px;padding:3px 10px}
+.links{overflow-x:auto}
+.links table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;white-space:nowrap}
+.links th{color:var(--muted);font-weight:400}
+.links td,.links th{padding:4px 0 4px 12px}
+.links td:first-child,.links th:first-child{text-align:left;padding-left:0;max-width:220px;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:430px){#netpill{width:10px;height:10px;flex:none;padding:0;background:currentColor;font-size:0}nav button{padding:6px 8px}}
 #diagnostics{justify-content:center;font-variant-numeric:tabular-nums}
 #diagnostics .page{margin:0;max-width:940px}
@@ -249,8 +258,8 @@ nav button[aria-pressed=true]{background:var(--active)}
     <span class="pill" id="netpill">Connecting…</span>
     <span class="spacer"></span>
     <nav>
-      <button id="tabChats" aria-pressed="true" title="Chats">💬<span class="label"> Chats</span></button>
-      <button id="tabAquarium" aria-pressed="false" aria-label="Aquarium" title="Aquarium">🐟<span class="label"> Aquarium</span></button>
+      <button id="tabSurvey" aria-pressed="true" aria-label="Survey" title="Survey">📡<span class="label"> Survey</span></button>
+      <button id="tabChats" aria-pressed="false" title="Chats">💬<span class="label"> Chats</span></button>
       <button id="tabContacts" aria-pressed="false" title="Contacts">👥<span class="label"> Contacts</span></button>
       <button id="tabDiagnostics" aria-pressed="false" aria-label="Diagnostics" title="Diagnostics">📊<span class="label"> Diagnostics</span></button>
       <button id="tabSettings" aria-pressed="false" title="Settings">⚙<span class="label"> Settings</span><span id="fwBadge" hidden title="Update available" style="color:var(--accent)"> ●</span></button>
@@ -259,7 +268,46 @@ nav button[aria-pressed=true]{background:var(--active)}
   <div id="lowBanner" class="warn" role="status" style="text-align:center" hidden></div>
   <div class="movedbar" id="movedbar" role="status"><span class="text" id="movedText"></span><button id="movedCopy">Copy address</button><button id="movedClose" aria-label="Hide">✕</button></div>
 
-  <div class="main" id="chats">
+  <div class="main" id="survey">
+    <div class="page">
+      <div class="row"><h2>Site survey</h2><span class="spacer"></span><span id="surveyNow"></span></div>
+      <section>
+        <form id="surveyForm">
+          <div class="row">
+            <input id="surveyLabel" maxlength="23" placeholder="Label, e.g. Roof, north side" aria-label="Reading label">
+            <input id="surveyPos" placeholder="Latitude, longitude (optional)" aria-label="Position" autocomplete="off">
+          </div>
+          <div class="row">
+            <button class="primary" type="submit" id="surveyStart">Take a reading</button>
+            <button type="button" id="surveyStop" hidden>Stop</button>
+            <span id="surveyStatus" class="note" role="status"></span>
+          </div>
+        </form>
+        <div id="surveyError" class="warn" role="alert"></div>
+        <div id="surveyLive" hidden><div id="surveyBar"><i></i></div><div class="links" id="surveyLiveLinks"></div></div>
+        <div class="row">
+          <label class="check">Measure <select id="surveyTarget" aria-label="Repeaters to measure"></select></label>
+          <label class="check">Pings <select id="surveyPings" aria-label="Pings to each repeater"></select></label>
+          <label class="check">Repeat <select id="surveyAuto" aria-label="Automatic readings">
+            <option value="0">Off</option><option value="60">Every minute</option><option value="120">Every 2 minutes</option>
+            <option value="300">Every 5 minutes</option><option value="600">Every 10 minutes</option></select></label>
+        </div>
+      </section>
+      <section id="surveyMap" hidden>
+        <h3>Map</h3>
+        <svg id="surveyPlot" viewBox="0 0 800 380" role="img" aria-label="Reading positions, coloured by best link"></svg>
+        <p class="note"><span class="grade g3">Good</span> &nbsp; <span class="grade g2">Usable</span> &nbsp; <span class="grade g1">Weak</span> &nbsp; <span class="grade g0">No link</span> &nbsp; North is up. Tap a point to find its reading.</p>
+      </section>
+      <section>
+        <div class="row" id="surveyLog"><h3 style="margin:0">Readings</h3><span class="note" id="surveyCount"></span><span class="spacer"></span>
+          <button id="surveyCsv">CSV</button><button id="surveyGeo">GeoJSON</button><button id="surveyClear">Clear</button></div>
+        <div id="surveyList"></div>
+        <p class="note">SNR is shown at the repeater, then at this radio. Margin is how far the weaker direction is above the lowest SNR its spreading factor can decode. Good is 10 dB or more with at least 90% of pings answered, Usable is 5 dB. Pings are round trips, so one lost in either direction counts.</p>
+      </section>
+    </div>
+  </div>
+
+  <div class="main hidden" id="chats">
     <aside class="side">
       <div class="tools">
         <input id="convSearch" type="search" placeholder="Search" aria-label="Search chats and contacts">
@@ -321,74 +369,6 @@ nav button[aria-pressed=true]{background:var(--active)}
         </section>
         <div class="diagPairs" id="diagPanels"></div>
         <p class="note">Radio counters start at boot or a statistics reset. Read errors exclude packets the radio never detected. The TX budget updates on send attempts. Chat counts use the radio’s retained history. Diagnostics refresh every 5 seconds on this tab. Reports omit message bodies, contact names and keys.</p>
-      </div>
-    </div>
-  </div>
-
-  <div class="main hidden" id="aquarium">
-    <div class="page" id="tank">
-      <div class="row">
-        <h2>Aquarium</h2><span class="spacer"></span>
-        <button id="petPower" disabled>Loading…</button>
-      </div>
-      <div class="out-line" id="petError" role="alert"></div>
-      <section id="petWelcome" hidden>
-        <h3>Start with an egg</h3>
-        <p>Enable your pet to start the five-minute hatch timer. Your radio saves progress and shares it with every connected browser.</p>
-      </section>
-      <div id="petBody" hidden>
-        <section>
-          <div class="row"><h3 id="petStage"></h3><span class="spacer"></span><span id="petStatus"></span></div>
-          <canvas id="reef" width="600" height="144" aria-label="Aquarium with your pet and visitors"></canvas>
-          <div id="petStats" role="status"></div>
-          <div class="row"><button data-care="feed">Feed</button><button data-care="clean">Clean</button><button data-care="colour">Change colour</button></div>
-        </section>
-        <section>
-          <div class="row"><h3>Appearance</h3><span class="spacer"></span><button data-care="depth" id="depthView">Depth view</button></div>
-          <div id="animalControls">
-            <div id="animalRow" class="row">
-              <select id="animalSet" aria-label="Habitat"></select>
-              <select id="animalKind" aria-label="Animal"></select>
-              <button data-care="species">Apply animal</button>
-            </div>
-            <p class="note" id="animalNote"></p>
-            <div class="row">
-              <select id="petPart" aria-label="Colour detail"><option value="body">Body</option><option value="scales">Markings</option><option value="eyes">Eyes</option></select>
-              <span id="petSwatch"></span><button id="petTint">Apply hue</button><button data-care="randomColours">Surprise colours</button>
-            </div>
-            <input id="petHue" type="range" min="0" max="239" value="0" aria-label="Hue">
-          </div>
-        </section>
-        <section>
-          <div class="row"><h3>Mesh visits</h3><span class="spacer"></span><button id="petHost">Allow visitors</button></div>
-          <div class="row"><select id="petPeer" aria-label="Destination"></select><button class="primary" data-care="visit">Visit</button><button data-care="recall">Recall</button></div>
-          <div class="row"><button data-care="return" hidden>Return guest</button><button data-care="recover" hidden>Recover locally</button></div>
-          <div class="note">Visits use direct messages to saved contacts. Aquarium RX keeps a copy and returns your pet.</div>
-        </section>
-        <section>
-          <h3>Guess game</h3>
-          <p id="gameScore" role="status"></p>
-          <div class="row">
-            <button data-care="game" id="guessStart">Play five rounds</button>
-            <button data-care="higher" id="higher">Higher</button>
-            <button data-care="lower" id="lower">Lower</button>
-          </div>
-          <div id="careTimers" class="note"></div>
-        </section>
-        <section>
-          <h3>Adopt an egg</h3>
-          <p id="eggHint" class="note"></p>
-          <div class="row">
-            <select id="eggPeer" aria-label="Egg companion"></select>
-            <button data-care="adopt">Connect</button>
-            <button data-care="cancelEgg">Cancel adoption</button>
-          </div>
-        </section>
-        <section>
-          <h3>Breeding</h3>
-          <div class="row"><button data-care="breed">Breed</button><button data-care="hatch" hidden>Retire and hatch</button><span id="nest" class="note"></span></div>
-        </section>
-        <p class="note">Your pet sleeps from 21:00 to 07:00 on the radio’s clock. Enable Show clock in Display settings to see the idle tank on supported screens.</p>
       </div>
     </div>
   </div>
@@ -565,7 +545,7 @@ nav button[aria-pressed=true]{background:var(--active)}
   var STORE_MAX = 1500;
   var token = null;
   try { token = sessionStorage.getItem(TOKEN_KEY); } catch (e) {}
-  if (!token) { location.replace("/"); return; }
+  if (!token) { location.replace("/" + location.hash); return; }
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -643,7 +623,7 @@ nav button[aria-pressed=true]{background:var(--active)}
   }
   function signOut() {
     try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
-    location.replace("/");
+    location.replace("/" + location.hash);
   }
 
   // ---------- state
@@ -2376,261 +2356,202 @@ nav button[aria-pressed=true]{background:var(--active)}
 
   // ---------- tabs
 
-  var fishState, petBusy = false, lastPeers = "";
-  var tropicalTile = "0000000000000000000000000000000000405900016459051565591755655957556559555565595d156559150164590500405900000000000000000000000000";
-  var animalNames = [["Tropical fish", "Blowfish", "Shark", "Dolphin", "Whale", "Seal", "Shrimp", "Squid", "Lobster", "Crab", "Octopus", "Jellyfish", "Shell-dweller", "Sea star", "Anglerfish"], ["Eagle", "Bird", "Owl", "Duck", "Swan", "Penguin", "Parrot", "Flamingo", "Peacock", "Turkey", "Rooster", "Dove", "Bat", "Honeybee", "Butterfly", "Fly", "Worm", "Bug"], ["Dog", "Cat", "Horse", "Cow", "Elephant", "Pig", "Ram", "Sheep", "Goat", "Giraffe", "Kangaroo", "Llama", "Deer", "Mouse", "Hamster", "Rabbit", "Hedgehog", "Koala", "Panda", "Sloth", "Otter", "Skunk", "Badger", "Hippo", "Rhino", "Camel", "Bactrian camel", "Bison", "Frog", "Crocodile", "Lizard", "Turtle", "Snake", "Unicorn", "Dragon", "Griffin", "Phoenix", "Sauropod", "T-Rex", "Wolf", "Fox", "Bear", "Kitsune"]];
-  var habitats = ["Water","Air","Land"];
-  function animalName(id) { return animalNames[id>>8][id&255]; }
-  function fillAnimals() {
-    var set=+$("animalSet").value, list=$("animalKind");
-    list.innerHTML="";
-    list.add(new Option("Mystery egg",768+set));
-    if(set<3)animalNames[set].forEach(function(name,i){list.add(new Option(name,set*256+i));});
-    list.disabled=set===3;
-  }
-  $("animalSet").onchange=fillAnimals;
-  function tintPreview(){
-    $("petSwatch").style.background="hsl("+($("petHue").value*1.5)+",85%,57%)";
-  }
-  $("petHue").oninput=tintPreview;
-  $("petTint").onclick=function(){updatePet($("petPart").value,String(8+Number($("petHue").value)));};
-  tintPreview();
-  function showAnimals(p) {
-    var set=$("animalSet");
-    if(!set.options.length && p.edition!==4) {
-      habitats.forEach(function(name,i){if(!p.edition || p.edition===i+1)set.add(new Option(name,i));});
-      if(!p.edition)set.add(new Option("All habitats",3));
-      set.value=p.species>>8;
-      fillAnimals();
-      $("animalKind").value=p.species;
-    }
-    $("animalRow").hidden=p.edition===4;
-    $("animalNote").textContent=p.savedSpecies!==p.species?"Saved "+animalName(p.savedSpecies)+" is outside this edition. Applying an animal replaces that choice.":
-      !p.canChange?"Finish visits and hatch any pending egg before changing animals.":
-      p.edition===4?"Classic DX": "Changing animals keeps age and care. Mystery egg picks a random animal.";
-    $("petTint").disabled=!!p.phase;
-  }
-  var reefTimer, petTimer, reefSprites=[], seabed, grass=[];
-  var stillReef=window.matchMedia("(prefers-reduced-motion: reduce)");
-  function scheduleReef() {
-    clearInterval(reefTimer);
-    clearInterval(petTimer);
-    reefTimer=petTimer=null;
-    if(document.hidden || $("aquarium").classList.contains("hidden"))return;
-    petTimer=setInterval(function(){updatePet();},5000);
-    if(fishState && fishState.enabled && !stillReef.matches)
-      reefTimer=setInterval(paintFish,fishState.sleep && !fishState.guest?1000:100);
-  }
-  // Keep just the resident and guest. Rasterise their markings once per appearance.
-  function sprite(slot,tile,inks,depth) {
-    var key=tile+inks.join("|")+depth, item=reefSprites[slot];
-    if(item && item.key===key)return item.image;
-    var image=document.createElement("canvas");
-    image.width=image.height=54;
-    var pen=image.getContext("2d"), data=[];
-    for(var j=0;j<64;j++){
-      var bits=parseInt(tile.slice(2*j,2*j+2),16);
-      for(var b=0;b<4;b++,bits>>=2)data.push(bits&3);
-    }
-    data.forEach(function(ink,k){
-      if(!ink)return;
-      pen.fillStyle="#092235";
-      pen.fillRect(k%16*3+1,(k>>4)*3+1,7,7);
-    });
-    data.forEach(function(ink,k){
-      if(!ink)return;
-      var x=k%16*3+3, y=(k>>4)*3+3;
-      pen.fillStyle=inks[ink];
-      pen.fillRect(x,y,3,3);
-      if(ink===3){
-        pen.fillStyle="#0a1c38";
-        pen.fillRect(x,y+1,3,2);
-        pen.fillStyle="#fff";
-        pen.fillRect(x,y,1,1);
-      }else{
-        pen.fillStyle=!data[k-16]?"#ffffff77":!data[k+16]?"#0b1c4866":
-          depth?"rgba(0,20,45,"+(y/140)+")":ink===2?"#fff5cc66":"#ffffff00";
-        pen.fillRect(x,y,3,3);
-      }
-    });
-    reefSprites[slot]={key:key,image:image};
-    return image;
-  }
-  function drawFloor(c,land,t) {
-    if(!seabed || seabed.land!==land){
-      seabed=document.createElement("canvas");
-      seabed.width=600;seabed.height=20;seabed.land=land;
-      var pen=seabed.getContext("2d");
-      grass=[];
-      for(var x=0;x<600;x+=5){
-        var y=8+Math.round(4*Math.sin(x/50)+2*Math.cos(x/9));
-        pen.fillStyle=land?"#24634e":"#153449";pen.fillRect(x,y,5,20);
-        pen.fillStyle=land?"#90ca65":x%3?"#44738a":"#548f95";pen.fillRect(x,y,5,3);
-        if(x%110<15)grass.push([x,y+124]);
-      }
-    }
-    c.drawImage(seabed,0,124);
-    grass.forEach(function(stem){
-      var x=stem[0];
-      c.fillStyle=x%2?"#228679":"#45b396";
-      for(var j=0;j<5+(x%7);j++)
-        c.fillRect(x+Math.round(4*Math.sin(j/3+t+x)),stem[1]-4*(j+1),4,4);
+  // Site survey. Readings are kept on the radio; this page holds a copy, fetched as they are added.
+  var sv = null, svPoints = [], svNext = 0, svBusy = false, svAgain = false, svDirty = true, svTimer = null, svOut = "", svTargets = "";
+  var GRADES = ["No link", "Weak", "Usable", "Good"];
+  for (var pn of [0,3,5,10]) $("surveyPings").add(new Option(pn ? String(pn) : "None", String(pn)));
+  function svName(n) { return n.name || n.key.slice(0, 8).toUpperCase(); }
+  function svNum(v) { return v == null ? "–" : v.toFixed(1); }
+  function svWhen(p) { return p.t > 1735689600 ? new Date(p.t*1000).toLocaleString() : "Clock not set"; }
+  function svLinks(box, nodes) {
+    box.textContent = "";
+    if (!nodes.length) return;
+    var table = box.appendChild(el("table")), head = table.createTHead().insertRow(), body = table.createTBody();
+    ["Repeater","SNR there","SNR here","RSSI","Margin","Pings","Link"].forEach(function (t) { head.appendChild(el("th","",t)); });
+    nodes.forEach(function (n) {
+      var row = body.insertRow();
+      [svName(n), svNum(n.out[0]), svNum(n.in[0]), n.rssi == null ? "–" : String(n.rssi), n.margin == null ? "–" : svNum(n.margin)+" dB",
+        n.sent ? n.got+"/"+n.sent : "–"].forEach(function (t) { row.insertCell().textContent = t; });
+      row.cells[1].title = "Lowest "+svNum(n.out[1]);
+      row.cells[2].title = "Lowest "+svNum(n.in[1]);
+      row.insertCell().appendChild(el("span","grade g"+n.grade,GRADES[n.grade]));
     });
   }
-  function paintFish() {
-    if (!fishState || !fishState.enabled || document.hidden || !$("tank").offsetWidth) return;
-    var p = fishState, c = $("reef").getContext("2d"), t = Date.now()/1000;
-    c.clearRect(0,0,600,144);
-    var habitat=p.species>>8;
-    if (stillReef.matches) t=2;
-    if(habitat){
-      var sky=c.createLinearGradient(0,0,0,144);
-      sky.addColorStop(0,habitat===1?"#34498a":"#245568");
-      sky.addColorStop(1,habitat===1?"#82d4e6":"#b5dd9c");
-      c.fillStyle=sky;c.fillRect(0,0,600,144);
-      c.fillStyle="#ffffff66";
-      for(var k=0;k<4;k++){
-        var cloud=(k*177+t*6)%740-90;
-        c.fillRect(cloud,22+k*9,75,8);c.fillRect(cloud+17,15+k*9,36,7);
-      }
-    }else{
-    c.strokeStyle = "#60bcc6";
-    for(var i=1;i<16;i++){
-      c.beginPath(); c.arc(i*39,148-(i*53+t*17)%157,2+i%4,0,7); c.stroke();
-    }
-    }
-    drawFloor(c,!!habitat,t);
-    function pigment(n, fallback) {
-      if(n===6 || n==null)return fallback;
-      if(n>=8)return "hsl("+((n-8)*1.5)+",85%,57%)";
-      return ["#ff6055","#ff9326","#facf3d","#52d69c","#2dd1ed","#d986fe"][n];
-    }
-    function swim(y,genes,phase,adult,tile,id,visiting) {
-      var a=t/4+phase, x=300+220*Math.sin(a), size=adult?7:4;
-      if(p.depth && id<=1){
-        var kind=id===1?3:genes[1]%3, ry=kind===1?12:17, rx=kind===3?19:kind===2?21:28;
-        var z=(adult?(p.guest?1.35:1.9):1)+Math.sin(a)*.22;
-        c.save();c.translate(x,y+5*Math.sin(a*3));c.scale(Math.cos(a)<0?-z:z,z);
-        var body=pigment(genes[0],"#ecf5fc"), marks=pigment(genes[1],"#fff0d2");
-        c.fillStyle=body;
-        c.beginPath();c.moveTo(1-rx,0);
-        var tip=-rx-14, beat=4*Math.sin(t*8);
-        c.lineTo(tip,beat-11); c.lineTo(tip+4,beat); c.lineTo(tip,beat+11); c.fill();
-        c.beginPath();c.ellipse(0,0,rx,ry,0,0,7);c.fill();c.clip();
-        c.fillStyle=marks;
-        if(kind===3){for(var j=-12;j<12;j+=6)for(var i=-18;i<15;i+=6)c.fillRect(i,j,2,2);}
-        else if(kind===1)c.fillRect(-rx,6,2*rx,14);
-        else {c.fillRect(-14,-ry,6,2*ry);c.fillRect(1,-ry,5,2*ry);}
-        var light=c.createRadialGradient(-4,-8,1,0,0,rx);
-        light.addColorStop(0,"#ffffff99");light.addColorStop(.42,"#ffffff00");light.addColorStop(1,"#051225bf");
-        c.fillStyle=light;c.fillRect(-rx,-ry,rx*2,ry*2);
-        c.fillStyle="#fff";c.beginPath();c.arc(rx*.62,-3,4,0,7);c.fill();
-        c.fillStyle=pigment(genes[2],"#0a2639");c.beginPath();c.arc(rx*.62,-3,3,0,7);c.fill();
-        c.restore();return;
-      }
-      size=adult?(p.guest?4:6):3;
-      if(id>=512 && !p.guest)y=130-size*8;
-      c.save();c.translate(Math.round(x),Math.round(y+Math.sin(5*a)*3));
-      c.scale(Math.cos(a)<0?-size:size,size);
-      var inks=["",pigment(genes[0],"#f3f7ff"),pigment(genes[1],"#ffe4a9"),pigment(genes[2],"#102036")];
-      c.imageSmoothingEnabled=false;
-      c.drawImage(sprite(visiting?1:0,tile||tropicalTile,inks,p.depth && id<15),-9,-9,18,18);
-      c.restore();
-    }
-    function egg(x,y) {
-      c.fillStyle="#fff7dd"; c.beginPath(); c.ellipse(x,y,12,16,0,0,7); c.fill();
-      c.fillStyle="#459a99"; c.fillRect(x-6,y,5,5); c.fillRect(x+2,y-7,4,4);
-    }
-    if(p.phase<2) {
-      if(p.age<5)egg(300,102);
-      else swim(p.guest?36:66,p.genes || [p.colour,6,6],p.sleep?-t/4:0,p.age>=360,p.tile,p.species);
-    }
-    if(p.guest)swim(95,p.visitorGenes || [p.guestColour,6,6],3,p.guestStage>=2,p.guestTile,p.guestSpecies,true);
-    if(p.pending)egg(530,108);
+  function svRenderList() {
+    var list = $("surveyList");
+    list.textContent = "";
+    if (!svPoints.length) list.appendChild(el("p","note","No readings yet. Take one here, or hold the button on the radio's survey page."));
+    svPoints.slice().reverse().forEach(function (p) {
+      var box = list.appendChild(el("div","reading")), top = box.appendChild(el("div","row"));
+      box.id = "reading"+p.i;
+      top.appendChild(el("b","","#"+(p.i+1)+(p.label ? "  "+p.label : "")));
+      top.appendChild(el("span","grade g"+p.grade,GRADES[p.grade]));
+      top.appendChild(el("span","spacer"));
+      var edit = top.appendChild(el("button","","Edit")), del = top.appendChild(el("button","","Delete"));
+      edit.onclick = function () { svEdit(p); };
+      del.onclick = function () { if (confirm("Delete reading #"+(p.i+1)+"?")) svAct({action:"delete",i:p.i}); };
+      box.appendChild(el("div","note",svWhen(p)+(p.pos ? "  ·  "+p.pos[0].toFixed(5)+", "+p.pos[1].toFixed(5) : "")+
+        "  ·  "+p.radio[0]+" MHz  SF"+p.radio[2]+"  BW "+p.radio[1]+"  "+p.radio[4]+" dBm  ·  Noise "+p.noise+" dBm"));
+      if (p.nodes.length) svLinks(box.appendChild(el("div","links")), p.nodes);
+      else box.appendChild(el("div","note","No repeaters heard."));
+    });
+    $("surveyCsv").disabled = $("surveyGeo").disabled = $("surveyClear").disabled = !svPoints.length;
+    svPlot();
   }
-  function updatePet(action,value) {
-    if (!action && (document.hidden || !$("tank").offsetWidth)) return;
-    if (petBusy) {
-      if (action) $("petError").textContent="Aquarium is refreshing. Please try again.";
-      return;
+  function svEdit(p) {
+    var label = prompt("Label", p.label);
+    if (label == null) return;
+    var pos = prompt("Latitude, longitude (empty for none)", p.pos ? p.pos.join(", ") : "");
+    if (pos != null) svAct({action:"edit",i:p.i}, label.replace(/[\r\n]/g," ")+"\n"+pos.trim());
+  }
+  function svPlot() {
+    var pts = svPoints.filter(function (p) { return p.pos; }), svg = $("surveyPlot");
+    $("surveyMap").hidden = pts.length < 2;
+    svg.textContent = "";
+    if (pts.length < 2) return;
+    function add(tag, at, text) {
+      var e = svg.appendChild(document.createElementNS("http://www.w3.org/2000/svg", tag));
+      Object.keys(at).forEach(function (k) { e.setAttribute(k, at[k]); });
+      if (text != null) e.textContent = text;
+      return e;
     }
-    petBusy=true;
-    apiJson("pet", action?{action:action}:null,action?(value || (action==="species"?$("animalKind").value:action==="adopt"?$("eggPeer").value:action==="visit"?$("petPeer").value:action==="hatch"?"retire":"1")):undefined).then(function(p){
-      var reschedule=!fishState || fishState.enabled!==p.enabled || fishState.sleep!==p.sleep || fishState.guest!==p.guest;
-      fishState=p;
-      if(reschedule)scheduleReef();
-      $("petPower").disabled=$("petHost").disabled=!!p.adoption;
-      $("petWelcome").hidden=!!p.enabled;
-      showAnimals(p);
-      $("petTint").disabled=!!(p.adoption||p.phase);
-      $("depthView").textContent=p.depth?"Use pixel view":"Use depth view";
-      $("depthView").hidden=p.species>=15;
-      var playing=p.card && p.round<5;
-      $("higher").hidden=$("lower").hidden=!playing;
-      $("guessStart").hidden=!!playing;
-      $("gameScore").textContent=p.card? (p.round?(p.correct?"Correct! ":"Miss. "):"")+"Card "+p.card+" · "+p.wins+" correct in "+p.round+" rounds":"Will the next card be higher or lower? Each correct guess earns one happiness point.";
-      $("careTimers").textContent="Meal bonus "+(p.meal?p.meal+" min":"ready")+" · Community return bonus "+(p.bonus?p.bonus+" min":"ready");
-      $("petStage").textContent=animalName(p.species)+" · "+p.stage+" · "+p.age+" min";
-      $("petStatus").textContent=p.status+(p.sleep?" · Asleep":"")+(p.guest?" · Guest visiting · "+animalName(p.guestSpecies):"");
-      $("petPower").textContent=p.enabled?"Disable pet":"Enable pet";
-      $("petHost").hidden=!p.enabled;
-      $("petHost").textContent=p.host?"Close to visitors":"Allow visitors";
-      $("petBody").hidden=!p.enabled;
-      $("petStats").textContent="Food "+p.food+"% · Happiness "+p.happy+"% · Waste "+p.dirt+" · Mesh events "+p.events;
-      $("nest").textContent="Generation "+p.generation+" · "+(p.pending?"Egg ready. Finish visits before hatching.":p.canBreed?"Ready to breed":"Requires two adults of the same species.");
-      var keys=Object.keys(contacts).filter(function(k){return contacts[k].type===1;}), list=$("petPeer");
-      var labels=keys.map(function(k){return k+contacts[k].name;}).join();
-      if(lastPeers!==labels) {
-        var prev=list.value; lastPeers=labels; list.innerHTML="";
-        keys.forEach(function(k){list.add(new Option(contacts[k].name||k.slice(0,12),k));});
-        if(keys.indexOf(prev)>=0)list.value=prev;
-        var eggs=$("eggPeer"), previous=eggs.value;
-        eggs.innerHTML="";
-        keys.forEach(function(k){if((contacts[k].name||"").includes("🥚"))eggs.add(new Option(contacts[k].name,k));});
-        if(previous && contacts[previous] && eggs.querySelector('option[value="'+previous+'"]'))eggs.value=previous;
-      }
-      $("eggPeer").hidden=!!p.adoption || !$("eggPeer").value;
-      $("eggHint").textContent=p.adoption?p.status:!$("eggPeer").value?"Save a compatible 🥚 chat companion to enable adoption.":!p.canChange?"Finish visits and hatch pending eggs first.":"Connect, then choose an egg in the sender app within two minutes. Receiving an egg replaces your current pet.";
-      document.querySelectorAll("[data-care]").forEach(function(b){
-        var a=b.dataset.care;
-        b.disabled=(a==="visit" && (!list.value || p.phase || p.sleep || p.age<5)) ||
-          (a==="recall" && (!p.phase || p.phase===4)) || (a==="feed" && (p.sleep || p.phase>=2 || p.age<5)) || (a==="colour" && !!p.phase);
-        if(a==="species")b.disabled=!p.canChange;
-        if(a==="randomColours")b.disabled=!!p.phase;
-        if(a==="breed")b.disabled=!p.canBreed;
-        if(a==="hatch"){b.hidden=!p.pending;b.disabled=!p.canHatch;}
-        if(a==="return") {
-          b.hidden=!p.guest;
-          b.disabled=!!p.returning;
-          b.textContent=p.returning?"Returning…":"Return guest";
-        }
-        if(a==="recover")b.hidden=p.phase!==5;
-        if(a==="adopt"){b.hidden=!!p.adoption;b.disabled=!p.canChange || !$("eggPeer").value;}
-        if(a==="cancelEgg")b.hidden=!p.adoption || p.adoption===3;
-        if(a==="higher" || a==="lower" || a==="game")b.disabled=!!(p.phase || p.sleep || p.age<5);
-        if(p.adoption && a!=="cancelEgg")b.disabled=true;
+    var wide = svg.getBoundingClientRect().width || 800;
+    svg.setAttribute("viewBox", "0 0 "+wide+" 380");
+    // Metres from the first point: flat enough over a site.
+    var lat0 = pts[0].pos[0], lon0 = pts[0].pos[1], k = Math.cos(lat0*Math.PI/180);
+    var xy = pts.map(function (p) { return [((p.pos[1]-lon0+540)%360-180)*111320*k, (p.pos[0]-lat0)*111320]; });
+    var xs = xy.map(function (q) { return q[0]; }), ys = xy.map(function (q) { return q[1]; });
+    var x0 = Math.min.apply(null,xs), x1 = Math.max.apply(null,xs), y0 = Math.min.apply(null,ys), y1 = Math.max.apply(null,ys);
+    var scale = Math.min((wide-100)/Math.max(x1-x0,10), 270/Math.max(y1-y0,10));
+    pts.forEach(function (p, i) {
+      var x = wide/2+(xs[i]-(x0+x1)/2)*scale, y = 175-(ys[i]-(y0+y1)/2)*scale;
+      var dot = add("circle",{cx:x,cy:y,r:9,class:"pt g"+p.grade,style:"fill:var(--g)"});
+      dot.appendChild(document.createElementNS("http://www.w3.org/2000/svg","title")).textContent =
+        "#"+(p.i+1)+" "+p.label+": "+GRADES[p.grade];
+      dot.onclick = function () { $("reading"+p.i).scrollIntoView(); };
+      if (pts.length <= 40) add("text",{x:x+12,y:y+4},"#"+(p.i+1));
+    });
+    var metres = Math.pow(10, Math.floor(Math.log10(wide/4/scale)));
+    [5,2].some(function (m) { if (metres*m*scale <= wide/4) { metres *= m; return true; } });
+    add("path",{d:"M20 352v8h"+metres*scale+"v-8",fill:"none",stroke:"var(--ink)"});
+    add("text",{x:28,y:352},metres >= 1000 ? metres/1000+" km" : metres+" m");
+  }
+  function svRender() {
+    var d = sv, running = d.phase > 0;
+    $("surveyNow").textContent = "Noise "+d.noise+" dBm"+(d.gps == null ? "" : d.gps < 0 ? "  ·  GPS: no fix" : d.gps > 60 ? "  ·  GPS: fix lost" : "  ·  GPS: fixed");
+    $("surveyStart").disabled = running || d.wait > 0 || d.full;
+    $("surveyStop").hidden = !running && !d.auto;
+    $("surveyStatus").textContent = d.phase === 1 ? "Finding repeaters…" : d.phase === 2 ? "Ping "+d.done+" of "+d.total+"…" :
+      d.full ? "The log is full. Export it, then clear it." :
+      d.wait ? "Repeaters answer 4 discoveries in 2 minutes. Ready in "+d.wait+" s, or choose one repeater." :
+      d.auto ? "Waiting for the next automatic reading." : "";
+    $("surveyError").textContent = svOut || (running ? "" : d.error);
+    $("surveyLive").hidden = !running;
+    if (d.live) svLinks($("surveyLiveLinks"), d.live.nodes);
+    $("surveyBar").firstChild.style.width = (d.total ? 100*(d.done-1)/d.total : 0)+"%";
+    $("surveyCount").textContent = d.count+" of "+d.max;
+    ["surveyTarget","surveyPings","surveyAuto"].forEach(function (id) { $(id).disabled = running; });
+    var reps = contactList.filter(function (c) { return c.type === 2 || c.type === 3; });
+    var sig = d.target+reps.map(function (c) { return c.key+c.name; }).join();
+    if (sig !== svTargets) {
+      svTargets = sig;
+      var sel = $("surveyTarget"), found = "";
+      sel.textContent = "";
+      sel.add(new Option("All in range",""));
+      reps.forEach(function (c) { sel.add(new Option(c.name || c.key.slice(0,12), c.key)); if (d.target && c.key.indexOf(d.target) === 0) found = c.key; });
+      if (d.target && !found) sel.add(new Option(d.target.slice(0,8).toUpperCase(), found = d.target));
+      sel.value = found;
+    }
+    [["surveyPings",d.pings],["surveyAuto",d.auto]].forEach(function (x) {
+      var sel = $(x[0]);
+      if (document.activeElement === sel) return;
+      sel.value = String(x[1]);
+      if (sel.selectedIndex < 0) { sel.add(new Option(String(x[1]),String(x[1]))); sel.value = String(x[1]); }
+    });
+  }
+  function svVisible() { return !document.hidden && !$("survey").classList.contains("hidden"); }
+  // Readings come a page at a time. A new epoch means saved ones changed: start again.
+  function svLoad() {
+    return apiJson("survey",{from:svNext}).then(function (d) {
+      if (sv && sv.epoch !== d.epoch && svNext) { sv = d; svNext = 0; svPoints = []; svDirty = true; return svLoad(); }
+      sv = d;
+      if (d.points.length) svDirty = true;
+      svPoints = svPoints.concat(d.points);
+      svNext = d.next;
+      if (d.next < d.count) return svLoad();
+      if (svDirty) { svDirty = false; svRenderList(); }
+      svRender();
+    });
+  }
+  function updateSurvey() {
+    clearTimeout(svTimer);
+    if (svBusy) { svAgain = true; return Promise.resolve(); }
+    if (!svVisible()) return Promise.resolve();
+    svBusy = true;
+    return svLoad().catch(function (e) { $("surveyError").textContent = e.message; }).then(function () {
+      svBusy = false;
+      if (svAgain) { svAgain = false; return updateSurvey(); }
+      svTimer = setTimeout(updateSurvey, sv && sv.phase ? 1000 : 3000);
+    });
+  }
+  function svAct(params, body) {
+    svOut = "";
+    return apiJson("survey",params,body || "").then(function () { return true; }, function (e) { svOut = e.message; return false; })
+      .then(function (ok) { return updateSurvey().then(function () { if (sv) svRender(); return ok; }); });
+  }
+  $("surveyForm").onsubmit = function (e) {
+    e.preventDefault();
+    if (!sv) return;
+    svAct({action:"start"}, $("surveyLabel").value.trim()+"\n"+$("surveyPos").value.trim()).then(function (ok) {
+      // They belong to that reading only.
+      if (ok) $("surveyLabel").value = $("surveyPos").value = "";
+    });
+  };
+  $("surveyStop").onclick = function () { svAct({action:"stop"}); };
+  $("surveyClear").onclick = function () {
+    if (confirm("Delete all "+svPoints.length+" readings from the radio? Export them first if you need them.")) svAct({action:"clear"});
+  };
+  ["surveyTarget","surveyPings","surveyAuto"].forEach(function (id) {
+    $(id).onchange = function () {
+      this.blur();
+      svTargets = "";
+      svAct({action:"config",pings:$("surveyPings").value,auto:$("surveyAuto").value,
+        target:($("surveyTarget").value+"0".repeat(64)).slice(0,$("surveyTarget").value ? 64 : 0)});
+    };
+  });
+  function saveFile(name, type, text) {
+    var a = el("a");
+    a.href = URL.createObjectURL(new Blob([text],{type:type}));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000);
+  }
+  function svTime(p) { return p.t > 1735689600 ? new Date(p.t*1000).toISOString() : ""; }
+  $("surveyCsv").onclick = function () {
+    // Names come over the air: quote them, and keep a spreadsheet from running one as a formula.
+    function text(v) { v = String(v); return '"'+(/^[=+\-@\t]/.test(v) ? "'" : "")+v.replace(/"/g,'""')+'"'; }
+    var rows = [["reading","time","label","latitude","longitude","freq_mhz","bw_khz","sf","cr","tx_dbm","noise_dbm","repeater","key",
+      "snr_there_avg","snr_there_min","snr_here_avg","snr_here_min","rssi_dbm","margin_db","pings_sent","pings_answered","link"].join()];
+    svPoints.forEach(function (p) {
+      var head = [p.i+1,svTime(p),text(p.label)].concat(p.pos || ["",""],p.radio,p.noise);
+      if (!p.nodes.length) rows.push(head.concat("","","","","","","","","","",GRADES[0]).join());
+      p.nodes.forEach(function (n) {
+        rows.push(head.concat(text(n.name),n.key,n.out,n.in,n.rssi,n.margin,n.sent,n.got,GRADES[n.grade]).join());
       });
-      if(action || !$("petPower").disabled)$("petError").textContent="";
-      paintFish();
-    }).catch(function(e){$("petError").textContent=e.message;}).finally(function(){petBusy=false;});
-  }
-  $("petPower").onclick=function(){updatePet(fishState && fishState.enabled?"disable":"enable");};
-  $("petHost").onclick=function(){updatePet(fishState && fishState.host?"close":"host");};
-  document.querySelectorAll("[data-care]").forEach(function(b){b.onclick=function(){
-    if(b.dataset.care==="adopt" && !confirm("Replace this pet permanently if the chosen contact sends an egg?"))return;
-    if(b.dataset.care==="hatch" && !confirm("Retire this pet permanently and raise the next generation?"))return;
-    if(b.dataset.care!=="recover" || confirm("Recover locally? The remote copy may remain visible."))updatePet(b.dataset.care);
-  };});
-  $("tabAquarium").addEventListener("click",function(){
-    showTab("aquarium");
-    loadContacts();
-    updatePet();
-  });
-  document.addEventListener("visibilitychange",function(){
-    scheduleReef();
-    if(!document.hidden)updatePet();
-  });
-  if(stillReef.addListener)stillReef.addListener(function(){scheduleReef();paintFish();});
+    });
+    saveFile("site-survey.csv","text/csv","\ufeff"+rows.join("\r\n")+"\r\n");
+  };
+  $("surveyGeo").onclick = function () {
+    saveFile("site-survey.geojson","application/geo+json",JSON.stringify({type:"FeatureCollection",features:svPoints.map(function (p) {
+      return {type:"Feature",geometry:p.pos ? {type:"Point",coordinates:[p.pos[1],p.pos[0]]} : null,
+        properties:{reading:p.i+1,time:svTime(p),label:p.label,link:GRADES[p.grade],noise_dbm:p.noise,freq_mhz:p.radio[0],bw_khz:p.radio[1],
+          sf:p.radio[2],cr:p.radio[3],tx_dbm:p.radio[4],repeaters:p.nodes.map(function (n) {
+            return {name:n.name,key:n.key,snr_there_avg:n.out[0],snr_there_min:n.out[1],snr_here_avg:n.in[0],snr_here_min:n.in[1],
+              rssi_dbm:n.rssi,margin_db:n.margin,pings_sent:n.sent,pings_answered:n.got,link:GRADES[n.grade]};
+          })}};
+    })},null,1));
+  };
+  $("tabSurvey").onclick = function () { showTab("survey"); updateSurvey(); };
+  document.addEventListener("visibilitychange", function () { updateSurvey(); });
 
   // Passive diagnostics. Keep the short traffic series in this browser only.
   var diagLast, diagBusy = false, diagSamples = [], diagReport = "";
@@ -2773,11 +2694,10 @@ nav button[aria-pressed=true]{background:var(--active)}
   setInterval(updateDiagnostics,5000);
 
   function showTab(name) {
-    ["chats", "aquarium", "contacts", "diagnostics", "settings"].forEach(function (t) {
+    ["survey", "chats", "contacts", "diagnostics", "settings"].forEach(function (t) {
       $(t).classList.toggle("hidden", t !== name);
       $("tab" + t.charAt(0).toUpperCase() + t.slice(1)).setAttribute("aria-pressed", t === name ? "true" : "false");
     });
-    scheduleReef();
     if (name === "settings") markSetting();
     if (name === "contacts") { renderContacts(); loadContacts(); }
     if (name === "chats" && current) loadDraft(CH);
@@ -2795,6 +2715,7 @@ nav button[aria-pressed=true]{background:var(--active)}
   // Full-height layout that follows the visible screen (older Safari has no dvh units).
   function fitHeight() { $("app").style.setProperty("--vh", window.innerHeight + "px"); }
   window.addEventListener("resize", fitHeight);
+  window.addEventListener("resize", svPlot);
   fitHeight();
 
   // Local preferences never include a radio password or channel secret.
@@ -2974,10 +2895,7 @@ nav button[aria-pressed=true]{background:var(--active)}
     await loadContacts();
     var data={serenity:1,preferences:prefs,display:state.display,off:state.screenOff,invert:state.screenInvert,
       contacts:contactList.map(function(c){return {name:c.name,key:c.key,type:c.type};})};
-    var a=el("a");
-    a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
-    a.download="baphomet-backup.json";document.body.appendChild(a);a.click();a.remove();
-    setTimeout(function(){URL.revokeObjectURL(a.href);},30000);
+    saveFile("baphomet-backup.json","application/json",JSON.stringify(data));
   };
   $("pickBackup").onclick=function(){$("backupFile").click();};
   $("backupFile").onchange=function(){
@@ -3029,7 +2947,8 @@ nav button[aria-pressed=true]{background:var(--active)}
 
   // ---------- start
   renderConversations();
-  loadState().then(function () { return loadContacts(); }).then(poll);
+  if (location.hash === "#chats") showTab("chats");
+  loadState().then(function () { return loadContacts(); }).then(function () { updateSurvey(); return poll(); });
   setInterval(function () { if (!document.hidden) poll(); }, 2500);
   setInterval(function () { if (document.hidden) poll(); }, 15000);
   // Hidden tabs already poll for config and contact revisions every 15 seconds.

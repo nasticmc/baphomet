@@ -2,18 +2,18 @@
 
 # Baphomet Firmware
 
-MeshCore companion firmware for ESP32 boards with a chat page built in, for the [Farscape companion app](https://github.com/eastmesh/farscape) project. The radio joins your home Wi-Fi, or opens its own setup network when it can't, and any phone or computer on that network can open it in a browser to read and send messages. No app or always-on computer is needed.
+MeshCore companion firmware for ESP32 boards with a LoRa site survey tool and a chat page built in, for the [Farscape companion app](https://github.com/eastmesh/farscape) project. The radio joins your home Wi-Fi, or opens its own setup network when it can't, and any phone or computer on that network can open it in a browser to measure coverage and read and send messages. No app or always-on computer is needed.
 
-![The Baphomet web companion's chat page in dark mode, showing a channel with sender-coloured messages and the composer](./docs/_assets/companion_web_chat_dark.png)
+![The site survey page, with a map of eight readings coloured by link quality](./docs/_assets/companion_web_survey.png)
 
-Baphomet 0.16.0 reduces flash writes when contacts change and speeds up conversation history. Back up your radio before upgrading. Older firmware ignores up to 64 recent contact changes stored in the journal. Version 0.13.0 cannot read upgraded pet saves.
+Baphomet 0.16.0 reduces flash writes when contacts change and speeds up conversation history. Back up your radio before upgrading. Older firmware ignores up to 64 recent contact changes stored in the journal. The site survey is newer than 0.16.0, which still has the aquarium it replaces: [build from source](#build-from-source) to use it.
 
 ## What it does
 
+- **[Site survey](docs/site-survey.md).** Take a reading anywhere to measure the link to every repeater in direct range: SNR at both ends, RSSI, link margin and lost pings. Readings carry a label and position, stay on the radio, and export as CSV or GeoJSON. Take them from a phone or with the radio's own button.
 - **Wi-Fi with a setup fallback.** With no Wi-Fi saved, or when it can't connect for a minute, the radio opens an open network called `Baphomet-XXXX`. Join it and most phones pop up its sign-in page (or open `http://192.168.4.1/`), then enter your Wi-Fi details; the page then shows the radio's address on your network. It can also keep that network on all the time, with a WPA/WPA2 password, so devices can reach the radio away from your Wi-Fi.
 - **Chat in the browser.** Recent chats, channels and every companion and room server on the radio in one list, as in Farscape's Chat, so you can message any contact. Unread counts, sender colours, and when each contact was last heard. Long messages are split between words and sent five seconds apart. Tap a message to reply, copy it or send it again.
 - **[Mesh diagnostics](docs/companion-web.md#mesh-diagnostics).** Check packet activity, signal quality, routes, airtime and delivery outcomes from the browser.
-- **Aquarium.** Choose from 76 Water, Air and Land animals, host visitors, breed matching adults and travel to LoRaGotchi-DX radios. The radio saves your pet. [See controls and compatibility](docs/aquarium.md).
 - **Contacts, channels and settings.** Search the radio's contacts, add contacts by public key, link, contact card or share code, remove contacts and delete a chat's history (press and hold it), choose which kinds of node the radio saves automatically, add `#hashtag` or private channels, choose a regional radio preset or tune the radio manually, change the device name and web password, send adverts, and install firmware updates from the page.
 - **Chat on a T-Deck.** A LilyGo T-Deck build has chats, contacts, device status and settings (radio presets, text size, brightness, keyboard light, clock and time zone, screen time-out) on its own screen, used by touch, its keyboard or the trackball, alongside the web page.
 - **Shared history.** The device keeps recent messages (2,000 on boards with PSRAM, 160 without) in flash, so they survive a restart, including ones sent and received through MeshCore apps. Each browser also keeps its own copy of the last 1,500.
@@ -31,13 +31,10 @@ The page follows the system's light or dark setting.
 
 ![Chat in light mode: recent chats, channels and DMs with unread counts beside a channel's messages](./docs/_assets/companion_web_chat_light.png)
 
-### Aquarium
-
-![Web aquarium with care and travel controls](./docs/_assets/companion_web_aquarium.png)
-
 ### Phone
 
 <p>
+  <img src="./docs/_assets/companion_web_phone_survey.png" alt="The site survey page on a phone" width="300">
   <img src="./docs/_assets/companion_web_phone_list.png" alt="Recent chats, channels and DMs on a phone" width="300">
   <img src="./docs/_assets/companion_web_phone_chat.png" alt="A channel on a phone with the Baphomet wordmark and message composer" width="300">
 </p>
@@ -66,13 +63,12 @@ The [full list](./docs/companion-web.md#supported-boards) gives each board's bui
 
 ## Get the firmware
 
-[Download Baphomet 0.16.0 for MeshCore 1.19.0](https://github.com/nasticmc/baphomet/releases/tag/v0.16.0-1.19.0) or check [the latest release](https://github.com/nasticmc/baphomet/releases/latest). The standard images include all 76 animals. The WebUI includes [mesh diagnostics](docs/companion-web.md#mesh-diagnostics) and the device opens the aquarium first on supported displays when your pet is enabled.
+[Download Baphomet 0.16.0 for MeshCore 1.19.0](https://github.com/nasticmc/baphomet/releases/tag/v0.16.0-1.19.0) or check [the latest release](https://github.com/nasticmc/baphomet/releases/latest). The WebUI includes [mesh diagnostics](docs/companion-web.md#mesh-diagnostics).
 
-**Upgrading from 0.12.x?** The radio migrates your fish and any pending egg automatically. Older firmware cannot read the new save and may overwrite it. The settings export does not include pets.
+**Upgrading a radio with a pet?** The aquarium is gone. The old save is left in flash, unused, so older firmware can still read it.
 
 - **Existing installation** — Open **Settings → Firmware → Check for updates**. For manual upload, choose the exact [board profile](docs/companion-web.md#supported-boards) and download `baphomet-<build>.bin`.
 - **Full USB flash** — Use the matching `baphomet-<build>-merged.bin` at `0x0`. Back up your identity and settings first. Never upload a merged image through the browser.
-- **Smaller animal sets** — See [animal editions](docs/aquarium.md#animal-editions) for Water, Air, Land and classic DX.
 
 ### Build from source
 
@@ -118,7 +114,7 @@ The web page opens without a password by default. You can require one in **Setti
 
 ## Credits and license
 
-Baphomet builds on [EastMesh/Serenity](https://github.com/Eastmesh/serenity), including its loragotchi-test branch. The colour helpers in src/helpers/ui/dx come from [LoRagotchi-DX](https://github.com/DarkButterfly85/LoRagotchi-DX) under the [MIT license](src/helpers/ui/dx/LICENSE).
+Baphomet builds on [EastMesh/Serenity](https://github.com/Eastmesh/serenity).
 
 Serenity is a fork of [xJARiD/MeshCore-EastMesh](https://github.com/xJARiD/MeshCore-EastMesh) at commit `6023dce74f72f309c5828ae3ea0314b21269fcaf` (4 December 2026), which is based on [MeshCore](https://github.com/meshcore-dev/MeshCore) by Scott Powell / Ripple Radios and the MeshCore contributors. ExpressLRS board support came to MeshCore-EastMesh from [f3sty/MeshCore](https://github.com/f3sty/MeshCore).
 

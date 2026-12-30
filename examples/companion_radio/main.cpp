@@ -4,9 +4,6 @@
 #include <Arduino.h>   // needed for PlatformIO
 #include <Mesh.h>
 #include "MyMesh.h"
-#ifdef SERENITY_PET
-#include <helpers/ui/SerenityPet.h>
-#endif
 
 #if defined(ENABLE_WIFI_INTERFACE) && defined(ENABLE_ESP_MDNS)
 #define HAS_ESP_MDNS
@@ -185,47 +182,6 @@ static void startMdns() {
 }
 #endif
 
-#ifdef SERENITY_PET
-#include <Preferences.h>
-SerenityPet pet;
-static Preferences* loadPet() {
-  static Preferences prefs;
-  static bool ready = false;
-  if (!ready) {
-    if (!prefs.begin("serenityPet", false)) return nullptr;
-    ready = true;
-    SerenityPet::Save saved;
-    const size_t length = prefs.getBytesLength("state");
-    if (length == sizeof(SerenityPet::Legacy)) {
-      auto& legacy = static_cast<SerenityPet::Legacy&>(saved);
-      if (prefs.getBytes("state", &legacy, length) == length && legacy.version == 1) {
-        saved.version = 4;
-        saved.species = 0;
-        pet.dirty = true;
-      }
-    } else if (length == sizeof(SerenityPet::SaveV2)) {
-      auto& v2 = static_cast<SerenityPet::SaveV2&>(saved);
-      if (prefs.getBytes("state", &v2, length) == length && v2.version == 2) {
-        saved.version = 4;
-        saved.species = 0;
-        pet.dirty = true;
-      }
-    } else if (length == sizeof(SerenityPet::SaveV3)) {
-      auto& v3 = static_cast<SerenityPet::SaveV3&>(saved);
-      if (prefs.getBytes("state", &v3, length) == length && v3.version == 3) {
-        saved.version = 4;
-        pet.dirty = true;
-      }
-    } else if (length == sizeof(saved) && prefs.getBytes("state", &saved, length) != length) {
-      saved = SerenityPet::Save{};
-    }
-    if (saved.valid()) pet.s = saved;
-    else pet.s.id = esp_random() | 1;
-    pet.careClock = pet.minute = millis();
-  }
-  return &prefs;
-}
-#endif
 
 void setup() {
   Serial.begin(115200);
@@ -411,9 +367,6 @@ void setup() {
 #endif
 
 #ifdef DISPLAY_CLASS
-#ifdef SERENITY_PET
-  loadPet();  // The initial page depends on the saved enable flag.
-#endif
 #ifdef UI_SHARED_READ_MARKS
   ui_task.setWebHistory(the_mesh.farscape);
 #endif
@@ -447,39 +400,9 @@ static void loopDuringDisplayRefresh() {
 }
 #endif
 
-#ifdef SERENITY_PET
-static void petLoop() {
-  static uint32_t writeAt = 0;
-  auto* prefs = loadPet();
-  if (!prefs) return;
-  uint32_t now = millis();
-  if (!pet.serviceDue(now)) return;
-  pet.tick(now, rtc_clock.getCurrentTime(), the_mesh.farscape.tzMinutes());
-  if (pet.s.enabled) {
-    auto sendPet = [](const uint8_t* key, const char* msg) {
-      auto c = the_mesh.lookupContactByPubKey(key, 32);
-      uint32_t ack = 0, timeout = 0;
-      bool sent = c && the_mesh.sendMessage(*c, rtc_clock.getCurrentTime(), 0, msg, ack, timeout) != MSG_SEND_FAILED;
-      return SerenityPet::Delivery{sent, ack, timeout};
-    };
-    if (pet.adoption == pet.Saving) {
-      pet.finishAdoption(*prefs,now,sendPet);
-      return;
-    }
-    pet.poll(now,sendPet);
-  }
-  if (pet.dirty && int32_t(now-writeAt)>=0) {
-    pet.dirty = prefs->putBytes("state", &pet.s, sizeof(pet.s)) != sizeof(pet.s);
-    writeAt = now + 5000;
-  }
-}
-#endif
 
 void loop() {
   loopCore();
-#ifdef SERENITY_PET
-  petLoop();
-#endif
 #ifdef DISPLAY_CLASS
   ui_task.loop();
 #endif
@@ -494,7 +417,7 @@ void loop() {
     board.sleep(0); // nrf ignores seconds param, sleeps whenever possible
 #endif
   }
-#if defined(ARDUINO_ARCH_ESP32) && defined(SERENITY_PET)
+#if defined(FARSCAPE_WEB)
   // Give the idle task a turn between receive checks. Leave the radio listening. A pending contact save has its own
   // timer and queued packets are due at their own times, so neither is a reason to spin.
   delay(the_mesh.hasOutboundPackets() ? 1 : 2);

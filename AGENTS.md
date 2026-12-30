@@ -30,6 +30,7 @@ Serenity: MeshCore companion firmware for ESP32 boards with a chat page built in
 | Change | File |
 | --- | --- |
 | Behaviour, page, setup, CLI | `docs/companion-web.md` |
+| Site survey | `docs/site-survey.md` |
 | Building, flashing, history size, adding boards | `docs/local-builds.md` |
 | Boards added or removed | `README.md` (Supported boards), `docs/companion-web.md` |
 | Page look (worth new screenshots) | `docs/_assets/companion_web_*.png` (see below) |
@@ -71,6 +72,7 @@ grep -ho '^\[env:[^]]*' variants/*/platformio.ini | cut -c6-
 - `examples/companion_radio/MyMeshWeb.cpp`: `/api/farscape` JSON API
 - `examples/companion_radio/MyMeshEink.cpp`, `src/helpers/web/EinkPage.*`: the e-reader page (`/eink`), drawn on the device; `EinkPage` is plain C++ with native tests in `test/test_eink_page`, and the mock has a Python copy to keep in step
 - `examples/companion_radio/MyMesh.cpp`, `main.cpp`: `FARSCAPE_WEB` hooks (history, ACKs, CLI, deferred TCP/mDNS start)
+- `src/helpers/SiteSurvey.h`, `examples/companion_radio/MyMeshSurvey.cpp`, `SurveyLog.h`: the site survey. The engine is plain C++ with native tests in `test/test_site_survey`; the others send its packets and keep its log in flash. Its API is in `MyMeshWeb.cpp` and its screens in `src/helpers/ui/SurveyScreen.h` and `DeviceUI.cpp`
 - `examples/companion_radio/ContactsFile.h`: the contacts file and its journal, plain C++ with native tests in `test/test_contacts_file`
 - `examples/companion_radio/NoTls.cpp`: leaves TLS out of the firmware
 - `src/helpers/web/companion/`: page source; `src/helpers/web/CompanionPanelHtml.h` is generated from it

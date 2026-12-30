@@ -1,6 +1,5 @@
 import configparser
 import os
-import re
 import runpy
 import struct
 import unittest
@@ -11,32 +10,13 @@ from unittest.mock import patch
 check = runpy.run_path("tools/check-ota.py")["check"]
 
 
-class BoardPetTests(unittest.TestCase):
+class BoardProfileTests(unittest.TestCase):
     def test_station_g3_only_builds_the_16mb_layout(self):
         config = configparser.ConfigParser(interpolation=None)
         config.read("variants/station_g3_esp32/platformio.ini")
         targets = [s for s in config if s.startswith("env:")]
         self.assertEqual(targets, ["env:Station_G3_ESP32_16MB_companion_radio_web"])
         self.assertEqual(config[targets[0]]["board_build.partitions"], "default_16MB.csv")
-
-    def test_all_web_targets_enable_pets(self):
-        config = configparser.ConfigParser(interpolation=None, inline_comment_prefixes=(";",))
-        config.read(["platformio.ini", *sorted(Path("variants").glob("*/platformio.ini"))])
-        targets = [name for name in config if name.startswith("env:") and name.endswith("_companion_radio_web")]
-        self.assertTrue(targets)
-
-        def has_pet_flag(target):
-            options = config[target]
-            flags = options.get("build_flags")
-            if flags is None:
-                return any(has_pet_flag(parent) for parent in options.get("extends", "").split())
-            if re.search(r"(?m)^\s*-D\s*SERENITY_PET(?:=1)?\s*$", flags):
-                return True
-            return any(has_pet_flag(parent) for parent in re.findall(r"\$\{([^}]+)\.build_flags\}", flags))
-
-        for target in targets:
-            with self.subTest(target=target):
-                self.assertTrue(has_pet_flag(target))
 
 
 @patch.dict(os.environ, GITHUB_STEP_SUMMARY="")

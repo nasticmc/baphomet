@@ -14,8 +14,6 @@ The device keeps its message history in flash, so it's still there after a resta
 
 [Download prebuilt firmware](https://github.com/nasticmc/baphomet/releases/latest) for your [board profile](#supported-boards). Confirm the memory, partition layout and display variant. For existing installations follow [Updating from GitHub](#updating-from-github). Use the matching `-merged.bin` only for a full USB flash at `0x0`. Back up the radio identity, channel keys and settings beforehand.
 
-Baphomet 0.15.0 includes the Max animal set. [Read about pet save migration](aquarium.md#animal-editions) before upgrading or reverting.
-
 ### Build locally
 
 To compile and upload over USB with [uv](https://docs.astral.sh/uv/getting-started/installation/), run the following from the repository folder.
@@ -83,7 +81,7 @@ None of these builds has been tested on hardware yet. They all compile, except t
 | Station G3 (ESP32) | `Station_G3_ESP32_16MB_companion_radio_web` | ESP32-S3 | 2,000 | 16 MiB only. The old 4 MiB layout requires a USB migration before upgrading. [Migration](local-builds.md#station-g3-and-t-beam-1w-migration) |
 | Tenstar ESP32-C3 (SX1262 or SX1268) | `Tenstar_C3_sx1262_companion_radio_web`<br>`Tenstar_C3_sx1268_companion_radio_web` | ESP32-C3 | 160 | no screen |
 | ThinkNode M2 | `ThinkNode_M2_companion_radio_web` | ESP32-S3 | 160 |  |
-| ThinkNode M5 | `ThinkNode_M5_companion_radio_web` | ESP32-S3 | 160 | [E-ink and button controls](aquarium.md#radio-controls) |
+| ThinkNode M5 | `ThinkNode_M5_companion_radio_web` | ESP32-S3 | 160 | [Button 2 survey shortcut](site-survey.md#on-the-radio) |
 | ThinkNode M7 | `ThinkNode_M7_companion_radio_web` | ESP32-S3 | 2,000 |  |
 | ThinkNode M9 | `ThinkNode_M9_companion_radio_web` | ESP32-S3 | 2,000 |  |
 | Unified ESP32-C3 LR1121 (ExpressLRS receiver) | `unified_esp32c3_lr1121_rx_companion_radio_web` | ESP32-C3 | 160 | no screen; 2.4 GHz |
@@ -163,7 +161,7 @@ The device can keep its **Baphomet-XXXX** network up all the time, alongside you
 - For **room servers**, open **⋯ → Log in to room** from a saved room’s chat or its entry in Contacts. Enter the room password (up to 15 UTF-8 bytes), or leave it blank if the room allows guests. Use trusted Wi-Fi because the browser talks to the radio over plain HTTP. Baphomet does not save the password. Wait for confirmation before opening the chat. No reply can mean the room is out of range or silently declined the login.
 - **Big bubbles** are available in Chats. Hold or right-click a message to enlarge it. In Chats you can also tap the message and choose **Enlarge**. Swipe sideways or use the arrow keys to read other messages in the same conversation. Choose **Reply** to write in large type, or tap the counter beside **Send** to enlarge a new message. Closing the editor keeps your draft.
 - **Find messages** searches the open conversation by message text and sender. Clear the field to restore the full chat.
-- **Aquarium** opens the [pet controls](aquarium.md) for the radio. All connected browsers share the same pet.
+- **Survey** is the first page. It [measures the link to each repeater in range](site-survey.md) and keeps the readings on the radio. Open `/#chats` to start on Chats instead.
 - **Contacts** lists everything the radio knows, including repeaters and sensors. **Message** opens a direct conversation with a companion or room server, and **⋯** (or holding the row) opens the same menu as in Chats.
 - **Diagnostics** shows live [mesh and radio statistics](#mesh-diagnostics) and a copyable troubleshooting report.
 - **Settings** groups controls under Device, Messaging, Connections and Maintenance. Choose a section in the sidebar, or use **Jump to…** on narrow screens. The page has the device name, adverts, Wi-Fi (and keeping the device's own network on), the shared time zone, contacts, the web password, firmware updates (use `firmware.bin`, not the merged file) and restart.
@@ -214,13 +212,7 @@ The read-only request `GET /api/farscape?op=diagnostics` uses the web panel’s 
 
 When the radio has a previous firmware image recorded by its web updater, **Firmware** offers a restart into that image. Recordkeeping begins with updates installed by firmware that supports this feature. The previous image must still occupy the other OTA slot. Keep a compatible merged image handy for USB recovery.
 
-## Aquarium
-
-Baphomet 0.14.0 adds [care rewards and a guessing game](aquarium.md#rewards-and-guess-game), [egg adoption](aquarium.md#adopt-an-external-egg) and a [depth view](aquarium.md#depth-view).
-
-**Appearance** lets you choose an animal, apply a hue to its body, markings or eyes, and randomise colours. [Animal editions](aquarium.md#animal-editions) explains the available sets, mystery eggs and how saved species work across firmware changes.
-
-![Aquarium page](./_assets/companion_web_aquarium.png)
+## Other pages
 
 ![Contacts, with each contact's type, route and when it was last heard](./_assets/companion_web_contacts.png)
 
@@ -247,11 +239,10 @@ The timestamps are milliseconds since startup. Once the main loop runs, the firm
 
 The T-Deck build lets you chat on the T-Deck itself, with its touch screen, keyboard and trackball, without a phone or browser. It uses the same message history, contacts and channels as the web page, which works alongside it: a message sent from either shows up on both.
 
-The four tabs are **Tank**, **Chats**, **Contacts** and **Device**, with the clock, battery and Wi-Fi state on the right. The radio starts on Tank when the pet is enabled and Chats otherwise.
+The four tabs are **Survey**, **Chats**, **Contacts** and **Device**, with the clock, battery and Wi-Fi state on the right. The radio starts on Survey.
 
-- **Tank** opens the live [Aquarium](aquarium.md#radio-controls). Tap the arrows beneath the fish or roll up and down to browse actions. Tap the centre, click or press Enter to select. Keys 1–9 run actions directly. Press 0 for the animal picker in multi-animal builds. Backspace returns to Chats.
-- **Device → Settings → Open Aquarium** also opens Tank. To switch the pet off, use **Aquarium → Disable pet** in the web companion.
-- **Quick settings:** hold the trackball down for half a second on any screen, or tap the clock and battery at the top right, for screen brightness, the keyboard light, Aquarium, turning the screen off and the rest of Settings. Roll to choose, roll sideways (or tap **-** and **+**) to change, and hold the trackball again, press Backspace or tap outside to close. A short click acts when the trackball is let go.
+- **Survey** takes [site survey](site-survey.md#on-the-radio) readings. Press Space or tap **Take a reading**, and again to stop. Roll up and down to choose a button and click to use it. **Pings** and **Auto** step through their choices. Backspace returns to Chats.
+- **Quick settings:** hold the trackball down for half a second on any screen, or tap the clock and battery at the top right, for screen brightness, the keyboard light, Site survey, turning the screen off and the rest of Settings. Roll to choose, roll sideways (or tap **-** and **+**) to change, and hold the trackball again, press Backspace or tap outside to close. A short click acts when the trackball is let go.
 - Elsewhere, tap a tab to go to it and tap anything in a list to open it, or roll the trackball left or right to change tab (one tab a roll), up or down to move through a list, and press it (or Enter) to open what's selected.
 - **Chats** lists every channel and each direct conversation or room server in the history, newest first, with the last message and an unread count. The Chats tab shows the total unread.
 - **Contacts** lists every contact the radio holds, as the page and the apps do: favourites (marked **\***) first, then the most recently heard, each with its type, route and when it was last heard. Opening a companion or room server starts a direct conversation; repeaters and sensors can't be messaged.
@@ -336,7 +327,3 @@ python3 tools/build-companion-panel.py
 to regenerate `src/helpers/web/CompanionPanelHtml.h`, and commit both. To try the page without a device, run `python3 tools/companion-panel-mock.py` and open `http://127.0.0.1:8080/`. The mock answers the same requests as the firmware, with made-up contacts and traffic. With `--setup-network` it starts with no Wi-Fi saved, as on the setup network: `/portal` is the landing page, and requests sent with another site's `Host` header (a phone's check, such as `curl -H 'Host: captive.apple.com' http://127.0.0.1:8080/hotspot-detect.html`) get the captive portal's answers. After **Save and connect** it takes a few seconds to "join" and keeps the setup network up for five minutes.
 
 The page avoids features missing from Safari 15 (iOS 15), such as `<dialog>`, `color-mix()` and `dvh` units, and falls back where `requestSubmit()` is missing.
-
-## Aquarium compatibility
-
-See [Aquarium](aquarium.md) for supported boards, setup, visits and recovery.

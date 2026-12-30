@@ -42,7 +42,7 @@ small a{color:var(--accent)}
 <script>
 (function(){
   var KEY = "farscape-token";
-  try { if (sessionStorage.getItem(KEY)) { location.replace("/app"); return; } } catch (e) {}
+  try { if (sessionStorage.getItem(KEY)) { location.replace("/app"+location.hash); return; } } catch (e) {}
   var form = document.getElementById("form");
   var status = document.getElementById("status");
   var go = document.getElementById("go");
@@ -64,7 +64,7 @@ small a{color:var(--accent)}
           }
           if (!res.ok) throw new Error(res.status === 401 ? "Wrong password" : (text || "Sign-in failed"));
           try { sessionStorage.setItem(KEY, text.trim()); } catch (e2) {}
-          location.replace("/app");
+          location.replace("/app"+location.hash);
         });
       })
       .catch(function (err) {

@@ -4,9 +4,7 @@
 #if defined(FARSCAPE_WEB)
 
 #include "MyMesh.h"
-#ifdef SERENITY_PET
-#include <helpers/ui/SerenityPet.h>
-#endif
+#include "SurveyLog.h"
 
 #include <WiFi.h>
 #include <esp_ota_ops.h>
@@ -346,88 +344,167 @@ void MyMesh::pushSelfInfoToApp() {
   _serial->writeFrame(out_frame, i);
 }
 
+// The site survey. GET: the state, and saved readings from `from` on, as many as fit; `next` is where to carry on.
+// POST ?action=: start, edit&i= (body: "label\nlatitude, longitude"), stop, config&pings=&auto=&target=, delete&i=, clear.
+bool MyMesh::handleSurveyApi(bool is_post, const char* query, const char* body, char* reply, size_t reply_size,
+                             int* status) {
+  Json j(reply, reply_size);
+  char arg[2 * PUB_KEY_SIZE + 1];
+  const uint32_t now = millis();
+  auto number = [&](const char* key, unsigned max, unsigned& value) {
+    if (!queryValue(query, key, arg, sizeof(arg)) || !arg[0] || strlen(arg) > 5 ||
+        strspn(arg, "0123456789") != strlen(arg)) return false;
+    value = atoi(arg);
+    return value <= max;
+  };
+
+  if (is_post) {
+    char action[10] = {};
+    queryValue(query, "action", action, sizeof(action));
+    unsigned i = 0;
+    SiteSurvey::Point p;
+    if (!strcmp(action, "start") || !strcmp(action, "edit")) {
+      const char* end = strchr(body, '\n');
+      int32_t lat = SiteSurvey::kNoPosition, lon = SiteSurvey::kNoPosition;
+      if (end && end[strspn(end, " \r\n")] && !SiteSurvey::parsePosition(end + 1, lat, lon)) {
+        error(j, status, 400, "Enter the position as latitude, longitude in degrees");
+        return true;
+      }
+      char label[SiteSurvey::kLabelSize];
+      SiteSurvey::copyLabel(label, body, end ? end - body : SIZE_MAX);
+      if (action[0] == 'e') {
+        if (!number("i", 65535, i) || !survey_log.read(i, p) || p.deleted) {
+          error(j, status, 404, "That reading is gone");
+          return true;
+        }
+        memcpy(p.label, label, sizeof(p.label));
+        p.lat = lat;
+        p.lon = lon;
+        if (!survey_log.rewrite(i, p)) { error(j, status, 500, "Could not write to flash"); return true; }
+      } else if (survey_log.isFull()) {
+        error(j, status, 409, "The survey log is full. Export it, then clear it");
+        return true;
+      } else if (!survey.start(now, label, lat, lon)) {
+        error(j, status, 409, survey.active() ? "A reading is in progress" : survey.error);
+        return true;
+      }
+    } else if (!strcmp(action, "stop")) {
+      survey.stop();
+    } else if (!strcmp(action, "config")) {
+      unsigned pings, secs;
+      uint8_t key[PUB_KEY_SIZE];
+      const bool numbers = number("pings", SiteSurvey::kMaxPings, pings) && number("auto", 3600, secs);
+      arg[0] = 0;
+      queryValue(query, "target", arg, sizeof(arg));
+      if (!numbers || (arg[0] && (strlen(arg) != 2 * PUB_KEY_SIZE || !mesh::Utils::fromHex(key, PUB_KEY_SIZE, arg)))) {
+        error(j, status, 400, "Invalid survey settings");
+        return true;
+      }
+      if (survey.active()) { error(j, status, 409, "A reading is in progress"); return true; }
+      const bool target = arg[0] != 0;
+      if (survey.pings != pings || survey.hasTarget != target ||
+          (target && memcmp(survey.target, key, SiteSurvey::kKeySize))) {
+        survey.pings = pings;
+        survey.hasTarget = target;
+        if (target) memcpy(survey.target, key, SiteSurvey::kKeySize);
+        if (!survey_log.saveSettings(survey)) { error(j, status, 500, "Could not write to flash"); return true; }
+      }
+      if (secs != survey.autoSecs) survey.setAuto(secs, now);
+    } else if (!strcmp(action, "delete")) {
+      if (!number("i", 65535, i) || !survey_log.read(i, p)) { error(j, status, 404, "That reading is gone"); return true; }
+      p.deleted = 1;
+      if (!survey_log.rewrite(i, p)) { error(j, status, 500, "Could not write to flash"); return true; }
+    } else if (!strcmp(action, "clear")) {
+      if (survey.active()) { error(j, status, 409, "A reading is in progress"); return true; }
+      if (!survey_log.clear()) { error(j, status, 500, "Could not write to flash"); return true; }
+    } else {
+      error(j, status, 400, "Unknown survey action");
+      return true;
+    }
+    j.raw("{\"ok\":true}");
+    return true;
+  }
+
+  auto snr = [&](int8_t v) { if (v == SiteSurvey::kNoSnr) j.raw("null"); else j.f(v / 4.0, 2); };
+  auto writePoint = [&](int index, const SiteSurvey::Point& p) {
+    j.raw("{\"i\":"); j.i32(index);
+    j.raw(",\"t\":"); j.u32(p.time);
+    j.raw(",\"label\":"); j.str(p.label);
+    j.raw(",\"pos\":");
+    if (p.hasPosition()) { j.chr('['); j.f(p.lat / 1e6, 6); j.chr(','); j.f(p.lon / 1e6, 6); j.chr(']'); }
+    else j.raw("null");
+    j.raw(",\"radio\":["); j.f(p.freqKhz / 1000.0, 3); j.chr(','); j.f(p.bwHz / 1000.0, 2); j.chr(',');
+    j.u32(p.sf); j.chr(','); j.u32(p.cr); j.chr(','); j.i32(p.txPower);
+    j.raw("],\"noise\":"); j.i32(p.noise);
+    j.raw(",\"grade\":"); j.u32(SiteSurvey::grade(p));
+    j.raw(",\"nodes\":[");
+    for (int n = 0; n < p.nodeCount; ++n) {
+      const auto& node = p.nodes[n];
+      const ContactInfo* c = lookupContactByPubKey(node.key, SiteSurvey::kKeySize);
+      if (n) j.chr(',');
+      j.raw("{\"key\":"); j.hex(node.key, SiteSurvey::kKeySize);
+      j.raw(",\"name\":"); j.str(c ? c->name : "");
+      j.raw(",\"type\":"); j.u32(node.type);
+      j.raw(",\"out\":["); snr(node.outAvg); j.chr(','); snr(node.outMin);
+      j.raw("],\"in\":["); snr(node.inAvg); j.chr(','); snr(node.inMin);
+      j.raw("],\"rssi\":");
+      if (node.inAvg == SiteSurvey::kNoSnr) j.raw("null"); else j.i32(node.rssi);
+      j.raw(",\"margin\":");
+      if (node.inAvg == SiteSurvey::kNoSnr) j.raw("null"); else j.f(SiteSurvey::margin4(node, p.sf) / 4.0, 1);
+      j.raw(",\"sent\":"); j.u32(node.sent); j.raw(",\"got\":"); j.u32(node.got);
+      j.raw(",\"grade\":"); j.u32(SiteSurvey::grade(node, p.sf)); j.chr('}');
+    }
+    j.raw("]}");
+  };
+
+  j.raw("{\"epoch\":"); j.u32(survey_log.epoch());
+  j.raw(",\"count\":"); j.u32(survey_log.count());
+  j.raw(",\"max\":"); j.u32(SurveyLog::kMaxPoints);
+  j.raw(",\"full\":"); j.boolean(survey_log.isFull());
+  j.raw(",\"phase\":"); j.u32(survey.phase());
+  j.raw(",\"done\":"); j.u32(survey.pingsDone());
+  j.raw(",\"total\":"); j.u32(survey.pingsTotal());
+  j.raw(",\"wait\":"); j.u32(survey.waitSecs(now));
+  j.raw(",\"pings\":"); j.u32(survey.pings);
+  j.raw(",\"auto\":"); j.u32(survey.autoSecs);
+  j.raw(",\"target\":");
+  if (survey.hasTarget) j.hex(survey.target, SiteSurvey::kKeySize); else j.raw("\"\"");
+  j.raw(",\"error\":"); j.str(survey.error);
+  j.raw(",\"noise\":"); j.i32(radio_driver.getNoiseFloor());
+  LocationProvider* gps = sensors.getLocationProvider();
+  j.raw(",\"gps\":");  // null without one, else seconds since its last fix, -1 for never
+  if (!gps || !sensors.isGPSDetected()) j.raw("null");
+  else j.i32(gps->getLastFixAge() > 86400 ? -1 : gps->getLastFixAge());
+  j.raw(",\"live\":");
+  if (survey.active()) writePoint(-1, survey.point); else j.raw("null");
+  j.raw(",\"points\":[");
+  unsigned from = 0, next = 0;
+  if (!number("from", 65535, from)) from = survey_log.count();
+  bool first = true;
+  for (next = from; next < survey_log.count(); ++next) {
+    SiteSurvey::Point p;
+    if (!survey_log.read(next, p) || p.deleted) continue;
+    const size_t mark = j.mark();
+    if (!first) j.chr(',');
+    writePoint(next, p);
+    if (!j.roomFor(0, 24)) {
+      j.rewind(mark);
+      break;
+    }
+    first = false;
+  }
+  j.raw("],\"next\":"); j.u32(next); j.chr('}');
+  if (j.full) error(j, status, 500, "Survey reply too large");
+  return true;
+}
+
 bool MyMesh::handleWebApi(bool is_post, const char* op, const char* query, const char* body, size_t body_len,
                           char* reply, size_t reply_size, int* status) {
   Json j(reply, reply_size);
   *status = 200;
 
-#ifdef SERENITY_PET
-  if (!strcmp(op, "pet")) {
-    auto& s = pet.s;
-    if (is_post) {
-      char a[20] = {};
-      queryValue(query, "action", a, sizeof(a));
-      uint8_t k[32];
-      uint32_t value;
-      bool numeric = body_len && body_len <= 3 && strlen(body) == body_len && pet.number(body, value);
-      if (!strcmp(a,"cancelEgg") && pet.cancelAdoption()) {}
-      else if (pet.adoption != pet.Idle) {error(j,status,409,"Finish egg adoption first");return true;}
-      else if (!strcmp(a,"adopt") && body_len==64 && mesh::Utils::fromHex(k,32,body)) {
-        ContactInfo* c = lookupContactByPubKey(k,32);
-        if (!c || c->type!=ADV_TYPE_CHAT || !strstr(c->name,"🥚") || !memcmp(k,self_id.pub_key,32) ||
-            !pet.beginAdoption(k,millis(),esp_random(),esp_random())) {
-          error(j,status,409,"Choose a saved egg companion and finish visits first"); return true;
-        }
-      }
-      else if (!strcmp(a,"enable")) s.enabled=1;
-      else if (!s.enabled) { error(j,status,409,"Enable the pet first"); return true; }
-      else if (!strcmp(a,"disable") && pet.phase==pet.Home && pet.visitor!=pet.Present && pet.visitor!=pet.Reserved)
-        s.enabled=s.hosting=0;
-      else if (!strcmp(a,"host")) s.hosting=1;
-      else if (!strcmp(a,"close")) s.hosting=0;
-      else if (!strcmp(a,"feed") && s.age>=5 && !pet.sleeping && pet.visible()) pet.feed();
-      else if (!strcmp(a,"clean")) pet.clean();
-      else if (!strcmp(a,"depth")) s.depth = !s.depth;
-      else if ((!strcmp(a,"game") || !strcmp(a,"higher") || !strcmp(a,"lower")) &&
-               pet.play(a[0]=='g'?0:a[0]=='h'?1:-1,esp_random())) {}
-      else if (!strcmp(a,"species") && numeric && pet.selectAnimal(value, esp_random())) {}
-      else if (pet.phase == pet.Home && numeric && PetColour::valid(value) &&
-               (!strcmp(a,"body") || !strcmp(a,"scales") || !strcmp(a,"eyes"))) {
-        if (!strcmp(a,"body")) {
-          s.traits.body = value;
-          if (value != 6) s.colour = PetColour::fallback(value);
-        } else if (!strcmp(a,"scales")) s.traits.scales = value;
-        else s.traits.eyes = value;
-      }
-      else if (!strcmp(a,"randomColours") && pet.phase == pet.Home) {
-        pet.randomColours(esp_random());
-      }
-      else if (!strcmp(a,"colour") && pet.phase==pet.Home) pet.changeColour();
-      else if (!strcmp(a,"visit") && pet.phase==pet.Home && !pet.sleeping && s.age>=5 &&
-               body_len==64 && mesh::Utils::fromHex(k,32,body) && lookupContactByPubKey(k,32) &&
-               memcmp(k,self_id.pub_key,32)) {
-        pet.setName(_prefs.node_name);
-        pet.start(k,esp_random()|1,millis());
-      } else if (!strcmp(a,"recall") && pet.phase!=pet.Home && pet.phase!=pet.Recall) pet.recall(millis());
-      else if (!strcmp(a,"breed") && pet.breed(esp_random())) { /* egg saved below */ }
-      else if (!strcmp(a,"hatch") && !strcmp(body, "retire") && pet.hatch(esp_random() | 1, millis())) {}
-      else if (!strcmp(a,"return") && pet.returnGuest(millis())) { /* queued */ }
-      else if (!strcmp(a,"recover") && pet.phase==pet.Uncertain) {pet.phase=pet.Home;pet.result="Recovered";}
-      else {error(j,status,409,"Action unavailable in current pet state");return true;}
-      pet.dirty=true;
-    }
-    char tile[129] = {}, guestTile[129] = {};
-    if (pet.species()) mesh::Utils::toHex(tile, animals::lookup(pet.species()).pixels, 64);
-    if (pet.visitor == pet.Present && pet.guestAnimal())
-      mesh::Utils::toHex(guestTile, animals::lookup(pet.guestAnimal()).pixels, 64);
-    snprintf(reply,reply_size,
-      "{\"enabled\":%u,\"host\":%u,\"age\":%u,\"food\":%u,\"happy\":%u,\"dirt\":%u,"
-      "\"colour\":%u,\"stage\":\"%s\",\"status\":\"%s\",\"sleep\":%u,\"phase\":%u,\"guest\":%u,\"generation\":%u,"
-      "\"pending\":%u,\"canBreed\":%u,\"canHatch\":%u,\"genes\":[%u,%u,%u],\"visitorGenes\":[%u,%u,%u],"
-      "\"guestStage\":%u,\"guestColour\":%u,\"returning\":%u,\"events\":%u,"
-      "\"edition\":%u,\"species\":%u,\"savedSpecies\":%u,\"guestSpecies\":%u,\"canChange\":%u,"
-      "\"adoption\":%u,\"card\":%u,\"round\":%u,\"wins\":%u,\"correct\":%u,\"depth\":%u,"
-      "\"meal\":%u,\"bonus\":%u,\"tile\":\"%s\",\"guestTile\":\"%s\"}",
-      s.enabled,s.hosting,s.age,s.food,s.happy,s.dirt,s.colour,pet.life(),pet.result,
-      pet.sleeping,pet.phase,pet.visitor==pet.Present,s.generation,s.pending,pet.canBreed(),pet.canHatch(),
-      pet.body(),s.traits.scales,s.traits.eyes,pet.guestTraits.body,pet.guestTraits.scales,pet.guestTraits.eyes,
-      pet.guestStage,pet.guestColour,pet.returnPending(millis()),s.events,
-      animals::edition,pet.species(),s.species,pet.guestAnimal(),pet.canChange(),
-      pet.adoption,pet.card,pet.round,pet.wins,pet.correct,s.depth,
-      (s.mealMs+59999)/60000,(s.rewardMs+59999)/60000,tile,guestTile);
-    return true;
-  }
-#endif
+  if (!strcmp(op, "survey")) return handleSurveyApi(is_post, query, body, reply, reply_size, status);
+
   // Fetch the shared regional list once per Settings session, never on each state poll.
   if (!is_post && strcmp(op, "presets") == 0) {
     j.raw("[");

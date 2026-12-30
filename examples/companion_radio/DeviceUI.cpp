@@ -1,10 +1,6 @@
-#ifdef SERENITY_PET
-#include <helpers/ui/PetScreen.h>
-#include <helpers/ui/tdeck/Aquarium.h>
-#endif
 // The on-device chat for the LilyGo T-Deck (TDECK_DEVICE_UI builds): see helpers/ui/tdeck/UITask.h.
 //
-// Four tabs (Tank, Chats, Contacts, Device) and a conversation view, drawn at the screen's full 320x240
+// Four tabs (Survey, Chats, Contacts, Device) and a conversation view, drawn at the screen's full 320x240
 // and driven by the keyboard and trackball. Messages come from the web companion's history
 // (FarscapeWeb) and are sent with MyMesh::webSend, so the web page and the device show the same
 // conversations. Everything here runs on the main loop.
@@ -12,6 +8,8 @@
 #if defined(FARSCAPE_WEB) && defined(TDECK_DEVICE_UI)
 
 #include "MyMesh.h"
+#include "SurveyLog.h"
+#include <helpers/ui/SurveyScreen.h>
 #include <helpers/ui/ScreenLayout.h>
 #include <TDeckBoot.h>
 
@@ -72,7 +70,7 @@ constexpr int kDeviceRowH = 22;
 
 // Touch: what a tap at a place on the screen does, recorded while drawing.
 enum HitKind : uint8_t {
-  kHitTank, kHitTab, kHitRow, kHitButton, kHitBlock, kHitToast, kHitSetting, kHitPreset,
+  kHitSurvey, kHitTab, kHitRow, kHitButton, kHitBlock, kHitToast, kHitSetting, kHitPreset,
   kHitQuick, kHitQuickClose
 };
 enum Button : int16_t {
@@ -137,18 +135,12 @@ constexpr int kKeyLightCount = 4;
 enum SettingRow : uint8_t {
   kSetRadio, kSetText, kSetBright, kSetKeys, kSetTimeout, kSetWake, kSetPopups, kSetClock, kSetZone, kSetTime,
   kSetBall, kSetTouch, kSetCalib, kSetReset,
-#ifdef SERENITY_PET
-  kSetTank,
-#endif
   kSettingRows,
-#ifdef SERENITY_PET
-  kPetOn, kPetFeed, kPetClean, kPetColour, kPetHosting, kPetPeer, kPetTravel, kPetReturn, kPetBreed, kPetHatch,
-#endif
 };
 constexpr int kSettingRowH = 22;
 constexpr int kSettingVisible = (H - kHeaderH - 2 - kFooterH) / kSettingRowH;
 // Quick settings (hold the trackball, or tap the clock and battery): brightness, keyboard light, screen off.
-enum QuickRow : uint8_t { kQuickBright, kQuickKeys, kQuickTank, kQuickOff, kQuickSettings, kQuickRows };
+enum QuickRow : uint8_t { kQuickBright, kQuickKeys, kQuickSurvey, kQuickOff, kQuickSettings, kQuickRows };
 constexpr int kQuickRowH = 30;
 constexpr int kPresetRowH = 26;
 constexpr int kPresetRows = (H - kHeaderH - kFooterH) / kPresetRowH;
@@ -179,7 +171,7 @@ constexpr int kBigTypeCount = sizeof(kBigTypes) / sizeof(kBigTypes[0]);
 
 enum ConvKind : uint8_t { kChannel = 0, kDm = 1, kRoom = 2 };
 enum Screen : uint8_t {
-  kTank = 0, kChats = 1, kContacts = 2, kDevice = 3, kConvo = 4, kPrompt = 5, kCalib = 6, kSettings = 7, kPresets = 8
+  kSurvey = 0, kChats = 1, kContacts = 2, kDevice = 3, kConvo = 4, kPrompt = 5, kCalib = 6, kSettings = 7, kPresets = 8
 };
 constexpr int kTabs = 4;
 enum PromptFor : uint8_t { kWifiName, kWifiPassword, kCommand, kTimeZone, kDateTime };
@@ -641,20 +633,11 @@ struct UITask::State {
   // The screen and the keyboard's light go off; any key, click or touch brings them back.
   void showClock() {
     if (clock_visible && (long)(millis() - next_clock_check) < 0) return;
-    #ifdef SERENITY_PET
-    next_clock_check = millis() + (pet.s.enabled ? 250 : 1000);
-
-#else
     next_clock_check = millis() + 1000;
-#endif
     const uint32_t t = now();
     const int tz = mesh->farscape.tzMinutes();
     const uint32_t minute = t / 60 + tz;
-    if (clock_visible && minute == clock_minute
-#ifdef SERENITY_PET
-        && !pet.s.enabled
-#endif
-       ) return;
+    if (clock_visible && minute == clock_minute) return;
     clock_visible = true;
     clock_minute = minute;
     input.setKeyboardLight(0);
@@ -662,13 +645,6 @@ struct UITask::State {
     formatTime(t, t, tz, true, text, sizeof(text));
     display->startFrame(kBg);
     display->setColor(kText);
-#ifdef SERENITY_PET
-    if (pet.s.enabled) {
-      drawPet(*display,text,-1);
-      display->endFrame();
-      return;
-    }
-#endif
     if (!mesh->getNodePrefs()->ui_dashboard) {
       screen::fullClock(*display, text, 0, 0);
     } else {
@@ -714,8 +690,6 @@ struct UITask::State {
 
   void goTab(int t) {
     rememberSelectedConv();
-    hatchArmed = 0;
-    picker.close();
     tab = screen = (Screen)t;
     filter[0] = 0;
     if (screen == kContacts) buildContacts();
@@ -973,14 +947,6 @@ struct UITask::State {
   unsigned long screenTimeoutMs() const { return kTimeouts[opt.timeout]; }
 
   // What a setting shows on the right.
-#ifdef SERENITY_PET
-  animals::Picker picker;
-  enum TankAction { Markings = 9, Eyes, Surprise, TankDepth, GameHigh, GameLow, AdoptEgg, ChooseAnimal, EnableTank, PrevAction, NextAction };
-  static constexpr int tankCount = animals::edition == 4 ? ChooseAnimal : ChooseAnimal+1;
-  uint32_t hatchArmed = 0, adoptArmed = 0;
-  int petPeer = -1;
-  uint8_t petKey[32] = {};
-#endif
   mutable char value_buf[32];
   const char* settingValue(int row) const {
     switch (row) {
@@ -1013,31 +979,6 @@ struct UITask::State {
       case kSetPopups: return opt.popups ? "On" : "Off";
       case kSetBall: return kBallNames[opt.ball];
       case kSetTouch: return opt.touch ? (touch.found() ? "On" : "On (not found)") : "Off";
-#ifdef SERENITY_PET
-      case kSetTank: return pet.s.enabled ? pet.life() : "Off";
-      case kPetFeed:
-        snprintf(value_buf,sizeof value_buf,"%u%%",pet.s.food);
-        return pet.sleeping ? "Sleeping" : value_buf;
-      case kPetClean: return pet.s.dirt ? "Needs cleaning" : "Clean";
-      case kPetColour: {
-        return pet.pigmentName(pet.body());
-      }
-      case kPetHosting: return pet.s.hosting ? "Open" : "Closed";
-      case kPetPeer: {
-        auto c = petPeer<0 ? nullptr : mesh->lookupContactByPubKey(petKey,32);
-        if (!c) return "Select contact";
-        snprintf(value_buf,sizeof value_buf,"%.18s",c->name);
-        return value_buf;
-      }
-      case kPetTravel: return pet.result;
-      case kPetBreed: return pet.s.pending ? "Egg ready" : pet.canBreed() ? "Ready" : "Two adults needed";
-      case kPetHatch:
-        if (!pet.canHatch()) return pet.s.pending ? "Finish visit" : "No egg";
-        return hatchArmed && millis() - hatchArmed < 8000 ? "Confirm retirement" : "Raise next egg";
-      case kPetReturn:
-        if (pet.visitor != pet.Present) return "No guest";
-        return pet.returning ? (!pet.returnPending(millis()) ? "Retry return" : "Returning") : pet.guest;
-#endif
       case kSetReset: return reset_armed ? "Click again to reset" : "";
       default: return "";
     }
@@ -1065,58 +1006,6 @@ struct UITask::State {
   // Changes a setting to its next (dir > 0) or previous value, or runs it. `sideways`: from rolling or the
   // arrow keys rather than a click or tap.
   void changeSetting(int row, int dir, bool sideways = false) {
-#ifdef SERENITY_PET
-    if (row == kSetTank) { goTab(kTank); return; }
-    if (row>=kPetOn && row<=kPetHatch) {
-      reset_armed=false;
-      if (row==kPetOn) {
-        if (pet.phase!=pet.Home || pet.visitor==pet.Present || pet.visitor==pet.Reserved) {
-          showToast("Finish the visit first",kWarn); return;
-        }
-        pet.s.enabled = true;
-      } else if (!pet.s.enabled) {showToast("Enable Aquarium first",kWarn);return;}
-      else if (row==kPetFeed) pet.feed();
-      else if (row==kPetClean) pet.clean();
-      else if (row==kPetColour && pet.phase==pet.Home) pet.changeColour(dir);
-      else if (row==kPetHosting) pet.s.hosting=!pet.s.hosting;
-      else if (row==kPetPeer) {
-        int count=mesh->getNumContacts();
-        ContactInfo c;
-        for(int j=0;j<count;j++){
-          petPeer=(petPeer+count+dir)%count;
-          if(mesh->getSavedContact(petPeer,c) && c.type == ADV_TYPE_CHAT){
-            memcpy(petKey,c.id.pub_key,32);
-            return;
-          }
-        }
-        petPeer=-1;
-        showToast("Add a contact first",kWarn);
-      } else if (row==kPetBreed && !sideways) {
-        if (!pet.breed(esp_random())) showToast("Same species, adults, empty nest", kWarn);
-      } else if (row==kPetHatch && !sideways && pet.canHatch()) {
-        if (hatchArmed && millis() - hatchArmed < 8000) {
-          pet.hatch(esp_random() | 1, millis());
-          hatchArmed = 0;
-        } else {
-          hatchArmed = millis();
-          showToast("Tap again to retire current pet", kWarn);
-        }
-      } else if (row==kPetReturn && !sideways) {
-        if (!pet.returnGuest(millis())) showToast("No guest to return", kWarn);
-      } else if (row==kPetTravel && !sideways) {
-        if (pet.phase==pet.Recall) return;
-        if (pet.phase!=pet.Home) pet.recall(millis());
-        else if (pet.sleeping || pet.s.age<5) showToast("Wait for hatch or wake",kWarn);
-        else if (petPeer<0 || !mesh->lookupContactByPubKey(petKey,32)) showToast("Choose a destination",kWarn);
-        else {
-          pet.setName(mesh->getNodePrefs()->node_name);
-          pet.start(petKey,esp_random()|1,millis());
-        }
-      }
-      pet.dirty=true;
-      return;
-    }
-#endif
     const bool was_armed = reset_armed;
     reset_armed = false;
     auto step = [dir](uint8_t& v, int count) { v = (uint8_t)((v + count + (dir > 0 ? 1 : -1)) % count); };
@@ -1277,9 +1166,6 @@ struct UITask::State {
 
   // Rows with values: rolling sideways (or < and >) changes them. Elsewhere < goes back.
   static bool hasValue(int row) {
-#ifdef SERENITY_PET
-    if (row == kSetTank) return false;
-#endif
     return row != kSetRadio && row != kSetTime && row != kSetCalib && row != kSetReset;
   }
 
@@ -1317,9 +1203,6 @@ struct UITask::State {
         "Radio preset",   "Text size",     "Brightness",   "Keyboard light",  "Screen turns off after",
         "Wake for new messages", "New message pop-ups", "Clock", "Time zone", "Date and time",
         "Trackball speed", "Touch screen", "Calibrate the touch screen", "Reset settings",
-#ifdef SERENITY_PET
-        "Open Aquarium",
-#endif
     };
     const int max_top = kSettingRows - kSettingVisible;
     if (settings_top > max_top) settings_top = max_top;
@@ -1405,7 +1288,7 @@ struct UITask::State {
     if (h == nullptr) return;
     switch (h->kind) {
       case kHitToast: toast[0] = 0; break;
-      case kHitTank: tankAction(h->arg); break;
+      case kHitSurvey: surveyAction(h->arg); break;
       case kHitTab: goTab(h->arg); break;
       case kHitRow:
         sel[tab] = h->arg;
@@ -1535,9 +1418,9 @@ struct UITask::State {
       return;
     }
     switch (screen) {
+      case kSurvey: handleSurvey(ev); break;
       case kChats:
       case kContacts:
-      case kTank: handleTank(ev); break;
       case kDevice: handleTab(ev); break;
       case kConvo: handleConvo(ev); break;
       case kPrompt: handlePrompt(ev); break;
@@ -1575,155 +1458,99 @@ struct UITask::State {
   // Rows are a little shorter when the hidden row is shown, so the information above still fits.
   int deviceRowH() const { return deviceActions() > kDeviceActions ? kDeviceRowH - 3 : kDeviceRowH; }
 
-  uint32_t tankFedAt = 0;
-  static int tankRow(int button) {
-    static constexpr int actions[] = {kPetFeed, kPetClean, kPetColour, kPetPeer, kPetTravel,
-                                      kPetHosting, kPetReturn, kPetBreed, kPetHatch};
-    return actions[button];
+  // Survey: three buttons over the reading in progress, or the last one.
+  enum SurveyButton { kSurveyMeasure, kSurveyPings, kSurveyAuto, kSurveyButtons };
+
+  void surveyAction(int button) {
+    sel[kSurvey] = button;
+    if (button == kSurveyMeasure) {
+      if (survey.active() || survey.autoSecs) survey.stop();
+      else if (!survey.start(millis())) showToast(survey.error, kWarn, 5000);
+    } else if (button == kSurveyPings) {
+      static const uint8_t kSteps[] = {0, 3, 5, 10};
+      unsigned i = 0;
+      while (i < sizeof(kSteps) && kSteps[i] <= survey.pings) ++i;
+      survey.pings = kSteps[i % sizeof(kSteps)];
+      survey_log.saveSettings(survey);
+    } else if (button == kSurveyAuto) {
+      static const uint16_t kSteps[] = {0, 60, 120, 300, 600};
+      constexpr unsigned kCount = sizeof(kSteps) / sizeof(kSteps[0]);
+      unsigned i = 0;
+      while (i < kCount && kSteps[i] <= survey.autoSecs) ++i;
+      survey.setAuto(kSteps[i % kCount], millis());
+    }
   }
 
-  void tankAction(int button) {
-    // Ignore a stale touch if another client switched the tank on or off.
-    if (!pet.s.enabled) {
-      picker.close();
-      if (button == EnableTank) changeSetting(kPetOn, 1);
-      sel[kTank] = 0;
-      return;
-    }
-    if (button == PrevAction || button == NextAction) {
-      handleTank(button == PrevAction ? TDeckInput::kUp : TDeckInput::kDown);
-      return;
-    }
-    if (button < 0 || button >= tankCount) return;
-    sel[kTank] = button;
-    if (button == AdoptEgg) {
-      if (pet.adoption != pet.Idle) { pet.cancelAdoption(); return; }
-      auto c = petPeer < 0 ? nullptr : mesh->lookupContactByPubKey(petKey,32);
-      if (!c || c->type != ADV_TYPE_CHAT || !strstr(c->name,"🥚")) { showToast("Select an egg companion first",kWarn); return; }
-      if (!adoptArmed || millis()-adoptArmed>=8000) {
-        adoptArmed=millis();
-        showToast("Repeat to replace pet on adoption",kWarn);
-      } else {
-        adoptArmed=0;
-        if (!pet.beginAdoption(petKey,millis(),esp_random(),esp_random())) showToast("Finish visit or hatch egg first",kWarn);
-      }
-      return;
-    }
-    adoptArmed=0;
-    if (pet.adoption != pet.Idle) { showToast(pet.result,kWarn); return; }
-    if (button == TankDepth) { pet.s.depth = !pet.s.depth; pet.dirty = true; return; }
-    if (button == GameHigh || button == GameLow) {
-      if (!pet.play(pet.playing() ? (button==GameHigh ? 1 : -1) : 0,esp_random())) showToast("Wait for hatch, wake or return",kWarn);
-      return;
-    }
-    if (button >= Markings && button <= Surprise) {
-      picker.close();
-      hatchArmed = 0;
-      if (pet.phase != pet.Home) { showToast("Recall first",kWarn); return; }
-      if (button == Surprise) pet.randomColours(esp_random());
-      else pet.cycleDetail(button == Eyes);
-      return;
-    }
-    if (button == ChooseAnimal) {
-      hatchArmed = 0;
-      if (!pet.canChange()) { picker.close(); showToast("Finish visits and hatch eggs first",kWarn); return; }
-      if (!picker.active()) picker.open(pet.species());
-      else {
-        int choice = picker.select(pet.species());
-        if (choice >= 0) pet.selectAnimal(choice,esp_random());
-      }
-      return;
-    }
-    picker.close();
-    int row = tankRow(button);
-    if (row != kPetHatch) hatchArmed = 0;
-    if (row == kPetHatch && !pet.canHatch()) {
-      showToast("Need an egg and no active visit", kWarn);
-      return;
-    }
-    if (row == kPetFeed) {
-      if (!pet.visible() || pet.sleeping) {
-        showToast("Feed when home and awake", kWarn);
-        return;
-      }
-      tankFedAt = millis();
-    }
-    changeSetting(row, 1);
-  }
-
-  void handleTank(int ev) {
-    int& index = sel[kTank];
+  void handleSurvey(int ev) {
+    int& s = sel[kSurvey];
     if (ev == TDeckInput::kLeft || ev == TDeckInput::kRight) switchTab(ev == TDeckInput::kLeft ? -1 : 1);
-    else if (ev == TDeckInput::kBackspace && picker.active()) picker.close();
     else if (ev == TDeckInput::kBackspace) goTab(kChats);
-    else if (ev == TDeckInput::kUp || ev == TDeckInput::kDown) {
-      hatchArmed = 0;
-      adoptArmed = 0;
-      int dir = ev == TDeckInput::kUp ? -1 : 1;
-      if (picker.active()) picker.move(dir);
-      else do { index = (index+tankCount+dir)%tankCount; } while (index==GameLow && !pet.playing());
-    }
-    else if (ev == TDeckInput::kClick || ev == TDeckInput::kEnter) tankAction(pet.s.enabled ? index : EnableTank);
-    else if (pet.s.enabled && ev == '0' && animals::edition != 4) tankAction(ChooseAnimal);
-    else if (pet.s.enabled && ev >= '1' && ev <= '9') tankAction(ev - '1');
+    else if (ev == TDeckInput::kUp) s = (s + kSurveyButtons - 1) % kSurveyButtons;
+    else if (ev == TDeckInput::kDown) s = (s + 1) % kSurveyButtons;
+    else if (ev == TDeckInput::kClick || ev == TDeckInput::kEnter) surveyAction(s);
+    else if (ev == ' ') surveyAction(kSurveyMeasure);
   }
 
-  void drawTank(Adafruit_GFX& g) {
+  static uint16_t gradeColor(SiteSurvey::Grade g) {
+    return g == SiteSurvey::Good ? kGood : g == SiteSurvey::Usable ? kAccent : g == SiteSurvey::Weak ? kWarn : kError;
+  }
+
+  void drawSurvey(Adafruit_GFX& g) {
     drawTabs(g);
-    auto button = [&](int x, int y, int w, int id, const char* label) {
-      bool selected = id == EnableTank || id == sel[kTank];
-      g.fillRoundRect(x, y, w, 28, 5, selected ? kAccent : kSelected);
-      drawText(g, kSmall, x + (w - textWidth(kSmall, label))/2, y+18, label, selected ? kBg : kText);
-      addHit(x, y, w, 28, kHitTank, id);
+    char line[80], name[48], shown[48];
+    auto button = [&](int x, int w, int id, const char* label) {
+      const bool selected = id == sel[kSurvey];
+      g.fillRoundRect(x, 28, w, 26, 5, selected ? kAccent : kSelected);
+      drawText(g, kSmall, x + (w - textWidth(kSmall, label)) / 2, 45, label, selected ? kBg : kText);
+      addHit(x, 24, w, 34, kHitSurvey, id);
     };
-    if (!pet.s.enabled) {
-      picker.close();
-      drawText(g, kBold, 12, 78, "Aquarium", kAccent);
-      drawText(g, kBody, 12, 104, "Raise a pet and visit other radios.", kText);
-      button(12, 127, 160, EnableTank, "Enable Aquarium");
-      return;
+    button(6, 116, kSurveyMeasure, survey.active() || survey.autoSecs ? "Stop" : "Take a reading");
+    snprintf(line, sizeof(line), "Pings: %u", survey.pings);
+    button(128, 84, kSurveyPings, line);
+    if (survey.autoSecs) snprintf(line, sizeof(line), "Auto: %u min", survey.autoSecs / 60);
+    else snprintf(line, sizeof(line), "Auto: off");
+    button(218, 96, kSurveyAuto, line);
+
+    survey_ui::formatStatus(line, sizeof(line));
+    drawText(g, kBold, 8, 74, line, !survey.active() && survey.hasPoint ? gradeColor(SiteSurvey::grade(survey.point)) : kText);
+    snprintf(line, sizeof(line), "Noise %d dBm  SF%u", radio_driver.getNoiseFloor(), mesh->getNodePrefs()->sf);
+    drawRight(g, kSmall, W - 8, 73, line, kMuted);
+
+    if (!survey.active() && survey.error[0]) {
+      textlayout::Line tl[3];
+      const int n = textlayout::wrap(survey.error, W - 16, charWidth, (void*)kBody, tl, 3);
+      for (int i = 0; i < n; i++) drawText(g, kBody, 8, 100 + i * kLineH, &survey.error[tl[i].start], kWarn, tl[i].len);
+    } else if (survey.point.nodeCount) {
+      drawText(g, kSmall, 8, 90, "Repeater", kMuted);
+      drawRight(g, kSmall, 212, 90, "SNR there > here", kMuted);
+      drawRight(g, kSmall, 268, 90, "RSSI", kMuted);
+      drawRight(g, kSmall, W - 8, 90, "Pings", kMuted);
+      for (int i = 0; i < survey.point.nodeCount; i++) {
+        const auto& n = survey.point.nodes[i];
+        const int y = 108 + i * 20;
+        const bool heard = n.outAvg != SiteSurvey::kNoSnr;
+        g.fillRect(8, y - 10, 3, 12, gradeColor(SiteSurvey::grade(n, survey.point.sf)));
+        survey_ui::nodeName(name, sizeof(name), *mesh, n);
+        screenText(name, shown, sizeof(shown));
+        drawClipped(g, kBody, 16, y, shown, 112, kText);
+        if (heard) snprintf(line, sizeof(line), "%.1f > %.1f", n.outAvg / 4.0f, n.inAvg / 4.0f);
+        else strcpy(line, "not heard");
+        drawRight(g, kSmall, 212, y, line, kText);
+        if (heard) {
+          snprintf(line, sizeof(line), "%d", n.rssi);
+          drawRight(g, kSmall, 268, y, line, kText);
+        }
+        if (n.sent) {
+          snprintf(line, sizeof(line), "%u/%u", n.got, n.sent);
+          drawRight(g, kSmall, W - 8, y, line, kText);
+        }
+      }
+    } else {
+      drawText(g, kBody, 8, 104, survey.active()    ? "Listening for repeaters in direct range..."
+                                 : survey.hasPoint ? "No repeaters heard here."
+                                                   : "Measures the link to each repeater in range.", kText);
     }
-    uint32_t nowMs = millis();
-    deck_tank::scene(g, pet, nowMs/(pet.s.depth ? 40 : 150), tankFedAt ? nowMs-tankFedAt : UINT32_MAX);
-    char line[64];
-    snprintf(line, sizeof line, "%s  %lum  Gen %lu", pet.life(), (unsigned long)pet.s.age,
-             (unsigned long)pet.s.generation);
-    drawClipped(g, kSmall, 6, 36, line, 153, kText);
-    const char* status = pet.phase == pet.Home && pet.sleeping ? "Sleeping" : pet.result;
-    if (pet.adoption == pet.Idle && pet.species() && pet.phase == pet.Home && !pet.sleeping) status = animals::lookup(pet.species()).name;
-    drawClipped(g, kSmall, 164, 36, status, 150, kAccent);
-    if (pet.visitor == pet.Present) {
-      drawText(g, kSmall, 42, 85, "Guest", kText);
-      drawClipped(g, kSmall, 82, 85, pet.guest, 190, kText);
-    }
-    snprintf(line, sizeof line, "Food %u%%  Joy %u%%  Dirt %u", pet.s.food, pet.s.happy, pet.s.dirt);
-    drawText(g, kSmall, 5, 139, line, kText);
-    drawText(g, kSmall, 184, 139, "To", kMuted);
-    drawClipped(g, kSmall, 203, 139, settingValue(kPetPeer), 112, kAccent);
-    const char* labels[] = {"Feed", "Clean", "Change colour", "Next contact",
-                            pet.phase == pet.Home ? "Visit" : "Recall",
-                            pet.s.hosting ? "Close hosting" : "Allow visitors",
-                            "Return guest", "Breed",
-                            hatchArmed && nowMs-hatchArmed < 8000 ? "Confirm retirement" : "Retire and hatch",
-                            "Markings", "Eyes", "Surprise colours", pet.s.depth ? "Pixel view" : "Depth view",
-                            pet.playing() ? "Higher" : "Guess game", pet.playing() ? "Lower" : "Guess game",
-                            pet.adoption == pet.Idle ? "Adopt egg" : "Cancel adoption", "Choose animal"};
-    const int index = sel[kTank];
-    if (picker.active()) snprintf(line,sizeof line,"%s",picker.label());
-    else snprintf(line, sizeof line, "%d / %d    %s", index+1, tankCount, labels[index]);
-    button(4, 153, 54, PrevAction, "<");
-    button(64, 153, 192, index, line);
-    button(262, 153, 54, NextAction, ">");
-    const char* detail = index < Markings ? settingValue(tankRow(index)) :
-        index == Markings ? pet.pigmentName(pet.s.traits.scales) :
-        index == Eyes ? pet.pigmentName(pet.s.traits.eyes) :
-        index == Surprise ? "Randomise all three colours" :
-        index == TankDepth ? "Switch water rendering" :
-        index == GameHigh || index == GameLow ? pet.score() :
-        index == AdoptEgg ? (pet.adoption == pet.Idle ? "Use selected egg companion" : pet.result) : !picker.active() ?
-        animals::lookup(pet.species()).name : picker.group < 0 ? "Choose habitat" : "Choose animal";
-    drawClipped(g, kBody, 10, 204, detail, W-20, kText);
-    drawText(g, kSmall, 10, 229, "Roll to browse   Click to use   Keys 1-9", kMuted);
+    drawFooter(g, "Space: take a reading   Click: use button   Roll: choose");
   }
 
   void handleTab(int ev) {
@@ -1843,9 +1670,9 @@ struct UITask::State {
       case kQuickKeys:
         opt.keys = buttons ? clampStep(opt.keys, dir, kKeyLightCount) : (uint8_t)((opt.keys + 1) % kKeyLightCount);
         break;
-      case kQuickTank:
+      case kQuickSurvey:
         quick = false;
-        goTab(kTank);
+        goTab(kSurvey);
         return;
       case kQuickOff:
         quick = false;
@@ -1894,7 +1721,7 @@ struct UITask::State {
       const int ry = y + 26 + i * kQuickRowH;
       if (i == quick_sel) g.fillRoundRect(x + 4, ry, w - 8, kQuickRowH - 2, 4, kSelected);
       const char* label = i == kQuickBright ? "Brightness" : i == kQuickKeys ? "Keyboard light"
-                          : i == kQuickTank ? "Aquarium" : i == kQuickOff  ? "Turn the screen off" : "More settings";
+                          : i == kQuickSurvey ? "Site survey" : i == kQuickOff  ? "Turn the screen off" : "More settings";
       drawText(g, kBody, x + 12, ry + 19, label, kText);
       if (i <= kQuickKeys) {
         if (i == kQuickBright) {
@@ -1965,7 +1792,7 @@ struct UITask::State {
   void drawTabs(Adafruit_GFX& g) {
     g.fillRect(0, 0, W, kHeaderH, kBar);
     // The open tab in bold, the others small.
-    static const char* const kNames[kTabs] = {"Tank", "Chats", "Contacts", "Device"};
+    static const char* const kNames[kTabs] = {"Survey", "Chats", "Contacts", "Device"};
     const int right = drawStatus(g);
     // Space the tabs out as far as the status on the right allows.
     const int unread = totalUnread();
@@ -2382,7 +2209,7 @@ struct UITask::State {
     const int n = textlayout::wrap(toast, W - 36, charWidth, (void*)kSmall, tl, 4);
     if (n == 0) return;
     const int h = n * kSmallH + 10;
-    const int y = (screen == kConvo || screen == kTank ? kHeaderH + 6 : H - kFooterH - h - 6);
+    const int y = (screen == kConvo ? kHeaderH + 6 : H - kFooterH - h - 6);
     g.fillRoundRect(10, y, W - 20, h, 6, kBar);
     g.drawRoundRect(10, y, W - 20, h, 6, toast_color);
     for (int i = 0; i < n; i++) {
@@ -2400,7 +2227,7 @@ struct UITask::State {
     switch (screen) {
       case kChats: drawChats(g); break;
       case kContacts: drawContacts(g); break;
-      case kTank: drawTank(g); break;
+      case kSurvey: drawSurvey(g); break;
       case kDevice: drawDevice(g); break;
       case kConvo: drawConvo(g); break;
       case kPrompt: drawPrompt(g); break;
@@ -2481,7 +2308,7 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
   TDeckBoot::mark(s->touch.found() ? "GT911 detected" : "GT911 pending, will retry");
   s->loadCalibration();
   s->loadSettings();
-  if (pet.s.enabled) s->screen = s->tab = kTank;
+  s->screen = s->tab = kSurvey;
   node_prefs->ui_auto_off_delay = s->screenTimeoutMs()/1000;
   node_prefs->ui_font = s->opt.text;
   s->last_input = millis();
@@ -2606,12 +2433,9 @@ void UITask::loop() {
       s.dirty = true;
     }
   }
-  if (s.screen == kTank && !s.quick && s.awake()) {
-    // Keep input-driven redraws immediate. Only pace the background animation.
-    const bool resting = now_ms - s.last_input >= 30000 || (pet.sleeping && pet.visitor != pet.Present);
-    const unsigned interval = !pet.s.enabled || resting ? 1000 : pet.s.depth && pet.species()<15 ? 80 : 150;
-    if (now_ms - s.last_render >= interval) s.dirty = true;
-  }
+  // Follow a reading as it happens, and the noise floor between them.
+  if (s.screen == kSurvey && !s.quick && s.awake() && now_ms - s.last_render >= (survey.active() ? 250 : 2000)) s.dirty = true;
+  if (survey.active() && !survey.autoSecs && s.awake() && !s.clock_visible) s.last_input = now_ms;
   if (s.dirty && s.awake() && millis() - s.last_render >= kFrameMs) {
     static bool firstFrame = true;
     if (firstFrame) TDeckBoot::mark("first UI render");

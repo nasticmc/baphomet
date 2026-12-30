@@ -1,13 +1,13 @@
 # Baphomet Firmware Docs
 
-Baphomet is MeshCore companion firmware for ESP32 boards with a chat page built in. The radio joins your home Wi-Fi, or opens its own setup network when it can't, and any phone or computer on that network can read and send messages from a browser. It includes a web companion inspired by the [Farscape app](https://github.com/eastmesh/farscape).
+Baphomet is MeshCore companion firmware for ESP32 boards with a LoRa site survey tool and a chat page built in. The radio joins your home Wi-Fi, or opens its own setup network when it can't, and any phone or computer on that network can measure coverage and read and send messages from a browser. It includes a web companion inspired by the [Farscape app](https://github.com/eastmesh/farscape).
 
 ![The Baphomet web companion's chat page](./_assets/companion_web_chat_dark.png)
 
 ## Start here
 
 - **Set up and use it, and find your board's build:** [Baphomet Web Companion](./companion-web.md)
-- [Raise a pet and visit another radio](./aquarium.md)
+- **Survey a site:** [Site survey](./site-survey.md)
 - **Build and flash it:** [Build and Flash](./local-builds.md)
 
 ## Baphomet 0.16.0
@@ -16,11 +16,10 @@ Baphomet is MeshCore companion firmware for ESP32 boards with a chat page built 
 
 - Contact changes now use a journal to reduce flash writes. Back up your radio before downgrading because earlier firmware ignores up to 64 recent changes.
 - The web companion caches unchanged pages and loads message history in batches.
-- Browse [the updated creature artwork](./_assets/animal-catalogue.png) and adjust [Wi-Fi power saving](./companion-web.md#wi-fi-power-saving). Idle aquarium displays now follow the clock interval.
-- [Adopt an egg](./aquarium.md#adopt-an-external-egg), earn care rewards, play Guess or try the new depth view. Firmware 0.13.0 cannot read an upgraded pet save.
+- Adjust [Wi-Fi power saving](./companion-web.md#wi-fi-power-saving).
 - Check signal quality, packet activity, routes, airtime and delivery outcomes in [Diagnostics](./companion-web.md#mesh-diagnostics).
-- Choose from [76 animals](./_assets/animal-catalogue.png) in the standard Max firmware. When enabled, the aquarium opens first and stays visible as you cycle through actions.
-- Read the [pet save migration notes](./aquarium.md#animal-editions) before switching editions or downgrading.
+
+The site survey is newer than this release, which still has the aquarium. [Build from source](./local-builds.md) to use it.
 
 ## Current scope
 

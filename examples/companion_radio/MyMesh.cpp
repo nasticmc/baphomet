@@ -1,7 +1,4 @@
 #include "MyMesh.h"
-#ifdef SERENITY_PET
-#include <helpers/ui/SerenityPet.h>
-#endif
 
 #include <Arduino.h> // needed for PlatformIO
 #ifdef ENABLE_WIFI_INTERFACE
@@ -364,9 +361,6 @@ void MyMesh::onContactsFull() {
 }
 
 void MyMesh::onDiscoveredContact(ContactInfo &contact, bool is_new, uint8_t path_len, const uint8_t* path) {
-#ifdef SERENITY_PET
-  if (is_new) pet.activity();
-#endif
   if (_serial->isConnected()) {
     if (is_new) {
       writeContactRespFrame(PUSH_CODE_NEW_ADVERT, contact);
@@ -414,11 +408,6 @@ void MyMesh::onContactPathUpdated(const ContactInfo &contact) {
 ContactInfo*  MyMesh::processAck(const uint8_t *data) {
 #if defined(FARSCAPE_WEB)
   farscape.onAck(data);
-#ifdef SERENITY_PET
-  uint32_t petAck;
-  memcpy(&petAck, data, sizeof(petAck));
-  pet.acknowledge(petAck);
-#endif
 #endif
   if (_listener) {
     uint32_t ack_crc;
@@ -435,9 +424,6 @@ ContactInfo*  MyMesh::processAck(const uint8_t *data) {
       _serial->writeFrame(out_frame, 9);
 
       // NOTE: the same ACK can be received multiple times!
-#ifdef SERENITY_PET
-      if (expected_ack_table[i].ack) pet.activity();
-#endif
       expected_ack_table[i].ack = 0; // clear expected hash, now that we have received ACK
       return expected_ack_table[i].contact;
     }
@@ -536,6 +522,7 @@ void MyMesh::logRx(mesh::Packet* packet, int len, float score) {
 void MyMesh::logTx(mesh::Packet* packet, int len) {
   diagnostics.record(esp_timer_get_time()/1000000, MeshDiagnostics::TX, packet->getPayloadType(),
                      packet->isRouteFlood() ? packet->getPathHashCount() : -1, packet->getRawLength());
+  surveySent(packet, true);
 #ifdef FARSCAPE_MQTT_BRIDGE
   bridge.sendPacket(packet);
 #endif
@@ -544,6 +531,7 @@ void MyMesh::logTx(mesh::Packet* packet, int len) {
 void MyMesh::logTxFail(mesh::Packet* packet, int len) {
   diagnostics.record(esp_timer_get_time()/1000000, MeshDiagnostics::FAILED, packet->getPayloadType(),
                      packet->isRouteFlood() ? packet->getPathHashCount() : -1, packet->getRawLength());
+  surveySent(packet, false);
 }
 #endif
 
@@ -586,14 +574,6 @@ void MyMesh::sendFloodScoped(const mesh::GroupChannel& channel, mesh::Packet* pk
 void MyMesh::onMessageRecv(const ContactInfo &from, mesh::Packet *pkt, uint32_t sender_timestamp,
                            const char *text) {
   markConnectionActive(from); // in case this is from a server, and we have a connection
-#ifdef SERENITY_PET
-  if (pet.receive(from.id.pub_key, text, millis(), [&](const uint8_t*, const char* response) {
-    uint32_t ack = 0, timeout = 0;
-    bool sent = sendMessage(from, getRTCClock()->getCurrentTime(), 0, response, ack, timeout) != MSG_SEND_FAILED;
-    return SerenityPet::Delivery{sent, ack, timeout};
-  })) return;
-  pet.activity();
-#endif
   queueMessage(from, TXT_TYPE_PLAIN, pkt, sender_timestamp, NULL, 0, text);
 }
 
@@ -624,9 +604,6 @@ void MyMesh::onSignedMessageRecv(const ContactInfo &from, mesh::Packet *pkt, uin
 
 void MyMesh::onChannelMessageRecv(const mesh::GroupChannel &channel, mesh::Packet *pkt, uint32_t timestamp,
                                   const char *text) {
-#ifdef SERENITY_PET
-  pet.activity();
-#endif
   int i = 0;
   if (app_target_ver >= 3) {
     out_frame[i++] = RESP_CODE_CHANNEL_MSG_RECV_V3;
@@ -900,6 +877,9 @@ bool MyMesh::onContactPathRecv(ContactInfo& contact, uint8_t* in_path, uint8_t i
 }
 
 void MyMesh::onControlDataRecv(mesh::Packet *packet) {
+#ifdef FARSCAPE_WEB
+  surveyControl(packet);
+#endif
   if (packet->payload_len + 4 > sizeof(out_frame)) {
     MESH_DEBUG_PRINTLN("onControlDataRecv(), payload_len too long: %d", packet->payload_len);
     return;
@@ -946,6 +926,9 @@ void MyMesh::onRawDataRecv(mesh::Packet *packet) {
 
 void MyMesh::onTraceRecv(mesh::Packet *packet, uint32_t tag, uint32_t auth_code, uint8_t flags,
                          const uint8_t *path_snrs, const uint8_t *path_hashes, uint8_t path_len) {
+#ifdef FARSCAPE_WEB
+  surveyTrace(packet, tag, path_snrs);
+#endif
   uint8_t path_sz = flags & 0x03;  // NEW v1.11+
   if (12 + path_len + (path_len >> path_sz) + 1 > sizeof(out_frame)) {
     MESH_DEBUG_PRINTLN("onTraceRecv(), path_len is too long: %d", (uint32_t)path_len);
@@ -1112,6 +1095,7 @@ void MyMesh::begin() {
 #if defined(FARSCAPE_WEB)
   board.setInhibitSleep(true);  // Wi-Fi stays up for the web interface
   loadAwayReply();
+  beginSurvey();
   farscape.begin(_store->getPrimaryFS(), this, _prefs.wifi_ssid, _prefs.wifi_pwd, self_id.pub_key);
 #endif
 #if defined(FARSCAPE_WEB) && defined(FARSCAPE_MQTT_BRIDGE)
@@ -2784,6 +2768,8 @@ void MyMesh::loop() {
 
 #if defined(FARSCAPE_WEB)
   farscape.loop();
+  survey.afterReceive(millis());
+  survey.loop(millis());
   if (rollback_at && (int32_t)(millis() - rollback_at) >= 0) {
     flushContacts();
     board.reboot();

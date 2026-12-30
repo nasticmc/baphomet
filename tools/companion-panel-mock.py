@@ -21,7 +21,6 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from animal_catalogue import ANIMALS, PET_EDITIONS, TILES
 from release_version import versions
 
 SERENITY, MESHCORE = versions()
@@ -211,7 +210,175 @@ def chatter():
                     touch(m)
 
 
+# The site survey (SiteSurvey.h, MyMesh::handleSurveyApi). A reading finds two or three made-up repeaters, further off
+# with each reading, and pings them at PING_S seconds each.
+SURVEY_MAX = 250
+PING_S = 0.4
+survey = {"epoch": 1, "log": [], "run": None, "pings": 5, "auto": 0, "next_auto": 0, "target": "", "starts": []}
+
+
+def survey_floor(sf):
+    return -2.5 * (sf - 4)
+
+
+def survey_grade(n, sf):
+    if n["out"][0] is None:
+        return 0
+    margin = min(n["out"][0], n["in"][0]) - survey_floor(sf)
+    g = 3 if margin >= 10 else 2 if margin >= 5 else 1
+    if n["sent"] >= 3:
+        if n["got"] * 2 < n["sent"]:
+            return 1
+        if n["got"] * 10 < n["sent"] * 9:
+            g = min(g, 2)
+    return g
+
+
+def survey_point(label, pos):
+    r = dev["radio"]
+    step = len(survey["log"]) % 8
+    nodes = []
+    for i, name in enumerate(["Hilltop Repeater", "Water Tower", ""]):
+        key = hashlib.sha256((name or "unknown").encode()).hexdigest()
+        if survey["target"] and not key.startswith(survey["target"]):
+            continue
+        out = round((9 - 4 * i - 3 * step + random.uniform(-2, 2)) * 4) / 4
+        here = round((out - 2 + random.uniform(-1.5, 1.5)) * 4) / 4
+        if min(out, here) < survey_floor(r["sf"]):
+            if not survey["target"]:
+                continue
+            out = here = None
+        nodes.append({"key": key[:16], "name": name, "type": 2, "out": [out, out and out - 1.5],
+                      "in": [here, here and here - 1.25],
+                      "rssi": None if here is None else round(-108 + here), "sent": 0, "got": 0,
+                      "margin": None if here is None else round(min(out, here) - survey_floor(r["sf"]), 1)})
+    return {"i": -1, "t": int(time.time()), "label": label, "pos": pos,
+            "radio": [r["freq"], r["bw"], r["sf"], r["cr"], r["tx"]], "noise": -108, "nodes": nodes}
+
+
+def survey_regrade(p):
+    for n in p["nodes"]:
+        n["grade"] = survey_grade(n, p["radio"][2])
+    p["grade"] = max([n["grade"] for n in p["nodes"]], default=0)
+
+
+def survey_wait():
+    recent = [t for t in survey["starts"] if time.time() - t < 121]
+    return 0 if survey["target"] or len(recent) < 4 else int(122 - (time.time() - recent[-4]))
+
+
+def survey_begin(label, pos):
+    point = survey_point(label, pos)
+    if not survey["target"]:
+        survey["starts"].append(time.time())
+    survey["run"] = {"point": point, "at": time.time(), "found": 0 if survey["target"] else 4 * PING_S, "done": 0}
+
+
+def survey_tick():
+    run = survey["run"]
+    if run is None:
+        if survey["auto"] and time.time() >= survey["next_auto"] and not survey_wait():
+            survey["next_auto"] = time.time() + survey["auto"]
+            survey_begin("Auto", None)
+        return
+    nodes, since = run["point"]["nodes"], time.time() - run["at"] - run["found"]
+    if since < 0:
+        return
+    total = len(nodes) * (max(survey["pings"], 1) if survey["target"] else survey["pings"])
+    while run["done"] < min(total, int(since / PING_S)):
+        n = nodes[run["done"] % len(nodes)]
+        n["sent"] += 1
+        n["got"] += n["margin"] is not None and random.random() < 0.6 + n["margin"] / 20
+        run["done"] += 1
+    if since / PING_S >= total:
+        survey["run"] = None
+        run["point"]["i"] = len(survey["log"])
+        survey_regrade(run["point"])
+        survey["log"].append(run["point"])
+
+
+def survey_position(text):
+    """As SiteSurvey::parsePosition. Returns (position, ok)."""
+    if not text.strip():
+        return None, True
+    m = re.fullmatch(r" *([-+]?\d+(?:\.\d*)?)[ ,]+([-+]?\d+(?:\.\d*)?) *", text)
+    if not m or abs(float(m[1])) > 90 or abs(float(m[2])) > 180:
+        return None, False
+    return [round(float(m[1]), 6), round(float(m[2]), 6)], True
+
+
 class Handler(BaseHTTPRequestHandler):
+    def survey(self, post, arg, body):
+        """As MyMesh::handleSurveyApi. Called with the lock held."""
+        survey_tick()
+        log, run = survey["log"], survey["run"]
+        bad = lambda status, why: self.send(status, {"error": why})
+        if post:
+            action, i = arg("action"), arg("i", "")
+            index = int(i) if i.isdigit() else -1
+            saved = log[index] if 0 <= index < len(log) else None
+            if action in ("start", "edit"):
+                label, _, rest = body.partition("\n")
+                label = label.encode()[:23].decode("utf-8", "ignore")
+                pos, ok = survey_position(rest)
+                if not ok:
+                    return bad(400, "Enter the position as latitude, longitude in degrees")
+                if action == "edit":
+                    if saved is None:
+                        return bad(404, "That reading is gone")
+                    saved.update(label=label, pos=pos)
+                    survey["epoch"] += 1
+                elif len(log) >= SURVEY_MAX:
+                    return bad(409, "The survey log is full. Export it, then clear it")
+                elif run:
+                    return bad(409, "A reading is in progress")
+                elif survey_wait():
+                    return bad(409, "Repeaters answer 4 discoveries in 2 minutes. Wait, or choose one repeater")
+                else:
+                    survey_begin(label, pos)
+            elif action == "stop":
+                survey.update(run=None, auto=0)
+            elif action == "config":
+                pings, auto, target = arg("pings", ""), arg("auto", ""), arg("target", "")
+                if not (pings.isdigit() and int(pings) <= 10 and auto.isdigit() and int(auto) <= 3600
+                        and re.fullmatch(r"([0-9a-f]{64})?", target)):
+                    return bad(400, "Invalid survey settings")
+                if run:
+                    return bad(409, "A reading is in progress")
+                auto = max(60, int(auto)) if int(auto) else 0
+                if auto != survey["auto"]:
+                    survey["next_auto"] = time.time()
+                survey.update(pings=int(pings), auto=auto, target=target[:16])
+            elif action == "delete":
+                if saved is None:
+                    return bad(404, "That reading is gone")
+                log[index] = None
+                survey["epoch"] += 1
+            elif action == "clear":
+                if run:
+                    return bad(409, "A reading is in progress")
+                survey["log"] = []
+                survey["epoch"] += 1
+            else:
+                return bad(400, "Unknown survey action")
+            return self.send(200, {"ok": True})
+        start = int(arg("from", "") or len(log))
+        points, end = [], start
+        while end < len(log) and len(points) < 8:  # about what fits in the firmware's reply
+            if log[end]:
+                points.append(log[end])
+            end += 1
+        if run:
+            survey_regrade(run["point"])
+        total = len(run["point"]["nodes"]) * survey["pings"] if run else 0
+        pinging = bool(run) and time.time() - run["at"] >= run["found"]
+        return self.send(200, {
+            "epoch": survey["epoch"], "count": len(log), "max": SURVEY_MAX, "full": len(log) >= SURVEY_MAX,
+            "phase": 2 if pinging else 1 if run else 0, "done": min(run["done"] + 1, total) if pinging else 0,
+            "total": total if pinging else 0, "wait": survey_wait(), "pings": survey["pings"], "auto": survey["auto"],
+            "target": survey["target"], "error": "", "noise": -108, "gps": None,
+            "live": run["point"] if run else None, "points": points, "next": end})
+
     def log_message(self, fmt, *args):
         pass
 
@@ -518,65 +685,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(400,{"error":"Invalid Wi-Fi power mode"})
                 dev["powerSave"] = ("none","min","max")[int(arg("mode"))]
                 return self.send(200,{"ok":True})
-            if op == "pet":
-                edition = dev.get("edition",0)
-                available = [0] if edition == 4 else [i for i in ANIMALS if not edition or i>>8 == edition-1]
-                p = dev.setdefault("pet", dict(enabled=0,host=0,food=60,happy=75,dirt=1,age=15,colour=0,
-                    adoption=0,card=0,round=0,wins=0,correct=0,depth=1,meal=0,bonus=0,edition=edition,species=available[0],guestSpecies=0,genes=[0,6,6],
-                    stage="Fry",status="Home",sleep=0,phase=0,guest=0,guestColour=4,returning=0,events=8,generation=1,pending=0,canHatch=0,canBreed=0))
-                if post:
-                    a = arg("action")
-                    if a=="enable": p["enabled"]=1
-                    elif not p["enabled"]: return self.send(409,{"error":"Enable the pet first"})
-                    elif a=="disable" and not (p["phase"] or p["guest"]): p.update(enabled=0,host=0)
-                    elif a in ("host","close"): p["host"]=int(a=="host")
-                    elif a=="feed":
-                        p["food"]=min(100,p["food"]+20)
-                        if not p["meal"]: p.update(meal=60,happy=min(100,p["happy"]+3))
-                    elif a=="clean":
-                        if p["dirt"]: p.update(dirt=0,happy=min(100,p["happy"]+3))
-                    elif a=="depth": p["depth"]^=1
-                    elif a=="adopt" and any(c["key"]==body.decode() and "🥚" in c["name"] for c in CONTACTS):
-                        p.update(adoption=2,status="Choose egg in app")
-                    elif a=="cancelEgg": p.update(adoption=0,status="Adoption closed")
-                    elif a=="game": p.update(card=5,round=0,wins=0,correct=0)
-                    elif a in ("higher","lower") and p["card"] and p["round"]<5:
-                        nxt=random.choice([i for i in range(1,10) if i!=p["card"]])
-                        win=int((nxt>p["card"])==(a=="higher"))
-                        p.update(card=nxt,round=p["round"]+1,wins=p["wins"]+win,correct=win,
-                                 happy=min(100,p["happy"]+win))
-                    elif a=="colour":
-                        p["colour"]=(p["colour"]+1)%6
-                        p["genes"][0]=p["colour"]
-                    elif a=="species" and edition!=4 and not (p["phase"] or p["pending"] or p["guest"]):
-                        if not body.isdigit() or len(body)>3: return self.send(409,{"error":"Invalid animal"})
-                        value=int(body)
-                        if 768<=value<=771:
-                            if edition and value!=767+edition: return self.send(409,{"error":"Invalid habitat"})
-                            value=random.choice([i for i in available if value==771 or i>>8==value-768])
-                        if value not in available: return self.send(409,{"error":"Invalid animal"})
-                        p["species"]=value
-                    elif a in ("body","scales","eyes") and not p["phase"] and body.isdigit() and len(body)<=3:
-                        if int(body)==7 or int(body)>247: return self.send(409,{"error":"Invalid colour"})
-                        p["genes"][("body","scales","eyes").index(a)]=int(body)
-                    elif a=="randomColours" and not p["phase"]:
-                        p["genes"]=[random.randrange(8,248) for _ in range(3)]
-                    elif a=="breed" and p["canBreed"]: p.update(pending=1,canBreed=0)
-                    elif a=="hatch" and p["canHatch"]:
-                        p.update(generation=p["generation"]+1,pending=0,canHatch=0,age=0,stage="Egg")
-                    elif a=="visit": p.update(phase=3,status="Visiting")
-                    elif a=="return" and p["guest"]: p.update(guest=0,canHatch=p["pending"])
-                    elif a=="recover" and p["phase"]==5: p.update(phase=0,status="Recovered")
-                    elif a=="recall": p.update(phase=0,status="Returned")
-                    else: return self.send(409,{"error":"Unavailable"})
-                shown = p["species"] if p["species"] in available else available[0]
-                guest = p["guestSpecies"] if p["guestSpecies"] in available else 0
-                result = dict(p, species=shown, guestSpecies=guest,
-                         stage=("Baby" if shown else "Fry") if 5<=p["age"]<60 else p["stage"],
-                         savedSpecies=p["species"], tile=TILES[shown].hex() if shown else "",
-                         guestTile=TILES[guest].hex() if guest and p["guest"] else "",
-                         canChange=int(p["enabled"] and not (p["phase"] or p["pending"] or p["guest"])))
-                return self.send(200,result)
+            if op == "survey":
+                return self.survey(post, arg, body.decode("utf-8", "replace") if post else "")
             if not post and op == "state":
                 connected = wifi_connected()
                 return self.send(200, {
@@ -753,7 +863,6 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pets", choices=PET_EDITIONS, default="max")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--quiet", action="store_true", help="no made-up traffic")
     ap.add_argument("--seed", type=int, help="repeatable made-up data (for screenshots)")
@@ -763,7 +872,6 @@ def main():
     ap.add_argument("--setup-network", action="store_true",
                     help="start with no Wi-Fi saved, on the setup network, with its captive portal")
     args = ap.parse_args()
-    dev["edition"] = PET_EDITIONS.index(args.pets)
     dev["app_connected"] = args.app_connected
     dev["mqtt"]["unlocked"] = args.mqtt
     if args.setup_network:

@@ -38,5 +38,5 @@ extra_css:
 nav:
   - Home: index.md
   - Baphomet Web Companion: companion-web.md
-  - Aquarium: aquarium.md
+  - Site survey: site-survey.md
   - Build and Flash: local-builds.md

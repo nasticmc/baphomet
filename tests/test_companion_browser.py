@@ -1,6 +1,8 @@
 """Optional integration tests with Playwright, system Chromium and the local mock."""
+import csv
 import hashlib
 import importlib.util
+import json
 from pathlib import Path
 import runpy
 import shutil
@@ -116,7 +118,7 @@ class CompanionBrowserTests(unittest.TestCase):
                 page.set_default_timeout(12000)
                 page.route("https://**/*", lambda route: route.abort())
                 click = page.tap if touch else page.click
-                page.goto(self.base + "/")
+                page.goto(self.base + "/#chats")
                 click('.conv[data-key="c:0"]')
                 page.fill("#text", "First draft")
                 self.assertEqual(page.locator("#tabTimeline").count(), 0)
@@ -160,11 +162,12 @@ class CompanionBrowserTests(unittest.TestCase):
         client = context.new_cdp_session(page)
         client.send("Network.enable")
         client.send("Network.setBlockedURLs", {"urls": ["https://*"]})
-        page.goto(self.base + "/app")
+        page.goto(self.base + "/app#chats")
+        page.wait_for_selector('.conv[data-key="c:0"]')  # signed in, with no redirect still to come
         page.goto("about:blank")
         statuses = []
         client.on("Network.responseReceivedExtraInfo", lambda e: statuses.append(e["statusCode"]))
-        page.goto(self.base + "/app")
+        page.goto(self.base + "/app#chats")
         page.wait_for_selector('.conv[data-key="c:0"]')
         self.assertIn(304, statuses)
 
@@ -182,7 +185,7 @@ class CompanionBrowserTests(unittest.TestCase):
                 key = self.mock.CONTACTS[0]["key"]
                 with self.mock.lock:
                     self.mock.add(ch=0, name="Alice", text="Already here")
-                page.goto(self.base + "/")
+                page.goto(self.base + "/#chats")
                 click('.conv[data-key="c:0"]')
                 page.wait_for_selector("#msgs .text")
                 page.evaluate("document.querySelector('#msgs .text').kept = true")
@@ -236,7 +239,7 @@ class CompanionBrowserTests(unittest.TestCase):
                     route.fulfill(json=snapshot)
                 page.route("**/api/farscape?op=diagnostics", respond)
                 click = page.tap if touch else page.click
-                page.goto(self.base + "/")
+                page.goto(self.base + "/#chats")
                 page.wait_for_selector('.conv[data-key="c:0"]')
                 self.assertFalse(calls)
                 click("#tabDiagnostics")
@@ -261,76 +264,13 @@ class CompanionBrowserTests(unittest.TestCase):
                 self.assertFalse(errors)
                 page.close()
 
-    def test_aquarium_controls(self):
-        for touch in (False, True):
-            with self.subTest(touch=touch):
-                with self.mock.lock:
-                    self.mock.dev.pop("pet", None)
-                page = self.browser.new_page(has_touch=touch, is_mobile=touch,
-                                             viewport={"width": 375 if touch else 1200, "height": 790})
-                self.addCleanup(page.close)
-                page.set_default_timeout(7000)
-                errors = []
-                page.on("pageerror", lambda e: errors.append(str(e)))
-                page.route("https://**/*", lambda route: route.abort())
-                click = page.tap if touch else page.click
-                page.goto(self.base + "/")
-                page.wait_for_selector('.conv[data-key="c:0"]')
-                with page.expect_response(lambda r: "op=pet" in r.url):
-                    click("#tabAquarium")
-                self.assertTrue(page.is_hidden("#settings"))
-                self.assertEqual(page.get_attribute("#tabAquarium", "aria-pressed"), "true")
-                self.assertEqual(page.locator('#settings #tank, a[href="/eink"]').count(), 0)
-                click("#petPower")
-                page.wait_for_selector("#reef")
-                for group, size, animal, label in ((1,18,273,"Bug"),(2,43,554,"Kitsune"),(0,15,0,"Tropical fish")):
-                    page.select_option("#animalSet",str(group))
-                    self.assertEqual(page.locator("#animalKind option").count(),size+1)
-                    page.select_option("#animalKind",str(animal))
-                    click('[data-care="species"]')
-                    page.locator("#petStage").filter(has_text=label).wait_for()
-                    if animal:
-                        self.assertEqual(len(self.mock.TILES[animal]),64)
-                page.select_option("#petPart","eyes")
-                with page.expect_response(lambda r: "action=eyes" in r.url):
-                    click("#petTint")
-                self.assertEqual(self.mock.dev["pet"]["genes"][2],8)
-                for action, status in (("feed", "Food 80%"), ("clean", "Waste 0"),
-                                       ("visit", "Visiting"), ("recall", "Returned")):
-                    click(f'[data-care="{action}"]')
-                    page.locator("#petBody").filter(has_text=status).wait_for()
-                click("#petHost")
-                page.locator("#petHost").filter(has_text="Close to visitors").wait_for()
-                # A host receives an adult visitor while this settings page is open.
-                with self.mock.lock:
-                    self.mock.dev["pet"].update(age=420, stage="Adult", guest=1,
-                                                 guestStage=2, canBreed=1)
-                click('[data-care="clean"]')
-                page.locator("#nest").filter(has_text="Ready to breed").wait_for()
-                click('[data-care="breed"]')
-                page.locator("#nest").filter(has_text="Egg ready").wait_for()
-                self.assertTrue(page.is_disabled('[data-care="hatch"]'))
-                self.assertTrue(page.is_disabled('[data-care="species"]'))
-                click('[data-care="return"]')
-                page.locator("#petStage").filter(has_text="Adult").wait_for()
-                page.once("dialog", lambda dialog: dialog.dismiss())
-                click('[data-care="hatch"]')
-                self.assertEqual(self.mock.dev["pet"]["generation"], 1)
-                page.once("dialog", lambda dialog: dialog.accept())
-                click('[data-care="hatch"]')
-                page.locator("#nest").filter(has_text="Generation 2").wait_for()
-                click("#petPower")
-                page.locator("#reef").wait_for(state="hidden")
-                self.assertFalse(errors)
-                page.close()
-
     def test_wifi_power(self):
         self.addCleanup(self.mock.dev.pop, "powerSave", None)
         page = self.browser.new_page()
         self.addCleanup(page.close)
         page.set_default_timeout(8000)
         page.route("https://**/*", lambda route: route.abort())
-        page.goto(self.base + "/")
+        page.goto(self.base + "/#chats")
         page.click("#tabSettings")
         page.wait_for_function("document.querySelector('#wifiPower').value==='min'")
         for level in ("max", "none", "min"):
@@ -341,120 +281,97 @@ class CompanionBrowserTests(unittest.TestCase):
             page.click("#tabSettings")
             page.wait_for_function("v=>document.querySelector('#wifiPower').value===v", arg=level)
 
-    def test_aquarium_idle_and_sprite_cache(self):
-        self.mock.dev.pop("pet", None)
-        self.addCleanup(self.mock.dev.pop, "pet", None)
-        page = self.browser.new_page()
-        self.addCleanup(page.close)
-        page.set_default_timeout(8000)
-        page.route("https://**/*", lambda route: route.abort())
-        page.add_init_script("""
-          const start = window.setInterval, stop = window.clearInterval;
-          window.framesDue = new Set();
-          window.setInterval = function(fn,ms,...args) {
-            const id = start(fn,ms,...args);
-            if (ms===100) framesDue.add(id);
-            return id;
-          };
-          window.clearInterval = function(id) { framesDue.delete(id); stop(id); };
-          const draw = CanvasRenderingContext2D.prototype.drawImage;
-          window.sprites = new Set();
-          window.blits = 0;
-          CanvasRenderingContext2D.prototype.drawImage = function(image,...args) {
-            if (this.canvas.id==="reef" && image.width===54) {
-              sprites.add(image); blits++;
-            }
-            return draw.call(this,image,...args);
-          };
-        """)
-        page.goto(self.base + "/")
-        page.wait_for_selector('.conv[data-key="c:0"]')
-        self.assertEqual(page.evaluate("framesDue.size"), 0)
-        with page.expect_response(lambda r: "op=pet" in r.url):
-            page.click("#tabAquarium")
-        with self.mock.lock:
-            self.mock.dev["pet"].update(species=554, age=420)
-        page.click("#petPower")
-        page.wait_for_function("blits>=4")
-        self.assertEqual(page.evaluate("[framesDue.size,sprites.size]"), [1, 1])
-        page.emulate_media(reduced_motion="reduce")
-        page.wait_for_function("framesDue.size===0")
-        page.emulate_media(reduced_motion="no-preference")
-        page.wait_for_function("framesDue.size===1")
-        page.click("#tabChats")
-        self.assertEqual(page.evaluate("framesDue.size"), 0)
-
-    def test_animal_edition_controls(self):
-        self.addCleanup(self.mock.dev.pop, "edition", None)
-        self.addCleanup(self.mock.dev.pop, "pet", None)
-        for edition, count in ((1,15),(2,18),(3,43),(4,1)):
-            with self.subTest(edition=edition):
-                with self.mock.lock:
-                    self.mock.dev.pop("pet", None)
-                    self.mock.dev["edition"] = edition
-                page = self.browser.new_page()
-                self.addCleanup(page.close)
-                page.set_default_timeout(12000)
-                page.route("https://**/*", lambda route: route.abort())
-                page.goto(self.base+"/")
-                page.wait_for_selector('.conv[data-key="c:0"]')
-                page.click("#tabAquarium")
-                page.click("#petPower")
-                page.wait_for_selector("#reef")
-                if edition==4:
-                    self.assertTrue(page.is_hidden("#animalRow"))
-                else:
-                    self.assertEqual(page.locator("#animalSet option").count(),1)
-                    self.assertEqual(page.locator("#animalKind option").count(),count+1)
-                    page.select_option("#animalKind",str(767+edition))
-                    with page.expect_response(lambda r: "action=species" in r.url) as response:
-                        page.click('[data-care="species"]')
-                    state=response.value.json()
-                    self.assertEqual(state["species"]>>8,edition-1)
-                    if state["species"]:
-                        self.assertEqual(len(state["tile"]),128)
-                page.close()
-
-    def test_egg_adoption_and_game(self):
-        self.addCleanup(self.mock.dev.pop, "pet", None)
-        first = self.mock.CONTACTS[0]
-        self.addCleanup(first.update, name=first["name"])
-        first["name"]="Hatchery 🥚"
+    def test_site_survey(self):
+        survey = self.mock.survey
         for touch in (False, True):
             with self.subTest(touch=touch):
                 with self.mock.lock:
-                    self.mock.dev.pop("pet",None)
-                page=self.browser.new_page(has_touch=touch,is_mobile=touch,
-                    viewport={"width":375 if touch else 1200,"height":800})
-                self.addCleanup(page.close)
-                errors=[]
-                page.on("pageerror",lambda e:errors.append(str(e)))
-                page.set_default_timeout(10000)
-                page.route("https://**/*",lambda route:route.abort())
-                click=page.tap if touch else page.click
-                page.goto(self.base+"/")
-                page.wait_for_selector('.conv[data-key="c:0"]')
-                click("#tabAquarium")
-                click("#petPower")
-                click("#depthView")
-                page.locator("#depthView").filter(has_text="Use depth view").wait_for()
-                click("#guessStart")
-                page.wait_for_selector("#higher")
-                for i in range(5):
-                    with page.expect_response(lambda r:"action=higher" in r.url):
-                        click("#higher")
-                    page.locator("#gameScore").filter(has_text=f"in {i+1} rounds").wait_for()
-                page.wait_for_selector("#guessStart")
-                page.once("dialog",lambda dialog:dialog.dismiss())
-                click('[data-care="adopt"]')
-                self.assertEqual(self.mock.dev["pet"]["adoption"],0)
-                page.once("dialog",lambda dialog:dialog.accept())
-                click('[data-care="adopt"]')
-                page.wait_for_selector('[data-care="cancelEgg"]')
-                self.assertTrue(page.is_disabled("#petPower"))
-                self.assertTrue(page.is_disabled('[data-care="visit"]'))
-                click('[data-care="cancelEgg"]')
-                page.wait_for_selector("#petPower:enabled")
-                self.assertEqual(page.locator("#tank").evaluate("e=>e.scrollWidth<=e.clientWidth"),True)
+                    self.mock.random.seed(3)
+                    survey.update(log=[], run=None, auto=0, target="", starts=[], pings=5, epoch=survey["epoch"] + 1)
+                context = self.browser.new_context(has_touch=touch, is_mobile=touch, accept_downloads=True,
+                                                   viewport={"width": 375 if touch else 1200, "height": 800})
+                self.addCleanup(context.close)
+                page = context.new_page()
+                page.set_default_timeout(12000)
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.route("https://**/*", lambda route: route.abort())
+                page.on("dialog", lambda d: d.accept("Edited, =label" if d.message == "Label" else "-33.86, 151.21")
+                        if d.type == "prompt" else d.accept())
+                click = page.tap if touch else page.click
+                page.goto(self.base + "/")  # the survey is the first page
+                page.get_by_text("No readings yet", exact=False).wait_for()
+                self.assertTrue(page.is_hidden("#chats"))
+                self.assertTrue(page.is_disabled("#surveyCsv"))
+
+                page.fill("#surveyLabel", "Roof")
+                page.fill("#surveyPos", "91, 0")
+                click("#surveyStart")
+                page.locator("#surveyError").filter(has_text="latitude, longitude").wait_for()
+                page.fill("#surveyPos", "-33.8568, 151.2153")
+                click("#surveyStart")
+                page.locator("#surveyStatus").filter(has_text="Ping ").wait_for()
+                self.assertTrue(page.is_disabled("#surveyTarget"))
+                self.assertEqual(page.input_value("#surveyPos"), "")
+                page.wait_for_selector("#reading0 td")
+                self.assertIn("Hilltop Repeater", page.inner_text("#reading0"))
+                self.assertIn("-33.85680, 151.21530", page.inner_text("#reading0"))
+                self.assertIn("/5", page.inner_text("#reading0"))
+                self.assertEqual(page.inner_text("#surveyError"), "")
+                self.assertTrue(page.is_hidden("#surveyMap"))
+
+                # One repeater, chosen from the contacts
+                page.select_option("#surveyTarget", label="Hilltop Repeater")
+                page.wait_for_function("k => document.querySelector('#surveyTarget').value.startsWith(k)",
+                                       arg=self.mock.CONTACTS[3]["key"][:16])
+                self.assertEqual(survey["target"], self.mock.CONTACTS[3]["key"][:16])
+                page.fill("#surveyPos", "-33.8570, 151.2160")
+                click("#surveyStart")
+                page.wait_for_selector("#reading1 td")
+                self.assertEqual(page.locator("#reading1 tbody tr").count(), 1)
+                self.assertEqual(page.locator("#surveyPlot .pt").count(), 2)
+                self.assertRegex(page.text_content("#surveyPlot"), r"\d+ m")
+
+                # Edits, and more readings than one reply holds
+                page.locator("#reading0 button", has_text="Edit").click()
+                page.locator("#reading0").filter(has_text="Edited, =label").wait_for()
+                with self.mock.lock:
+                    base = survey["log"][1]
+                    survey["log"] += [dict(base, i=i, label="=1+1", nodes=[dict(base["nodes"][0], name="+x")])
+                                      for i in range(2, 21)] + [dict(base, i=21, label="Cellar", nodes=[], grade=0)]
+                page.wait_for_selector("#reading21")
+                self.assertEqual(page.locator(".reading").count(), 22)
+                self.assertIn("No repeaters heard", page.inner_text("#reading21"))
+                page.locator("#reading20 button", has_text="Delete").click()
+                page.wait_for_selector("#reading20", state="detached")
+                self.assertEqual(page.locator(".reading").count(), 21)
+
+                with page.expect_download() as download:
+                    click("#surveyCsv")
+                with open(download.value.path(), encoding="utf-8-sig", newline="") as f:
+                    rows = list(csv.DictReader(f))
+                self.assertEqual(rows[0]["label"], "Edited, =label")
+                self.assertEqual(rows[0]["latitude"], "-33.86")
+                found = [r for r in rows if r["reading"] == "3"][0]
+                self.assertEqual((found["label"], found["repeater"]), ("'=1+1", "'+x"))
+                self.assertEqual((rows[-1]["label"], rows[-1]["link"]), ("Cellar", "No link"))
+                self.assertFalse(any(None in r or None in r.values() for r in rows))
+                with page.expect_download() as download:
+                    click("#surveyGeo")
+                features = json.loads(Path(download.value.path()).read_text())["features"]
+                self.assertEqual(len(features), 21)
+                self.assertEqual(features[0]["geometry"]["coordinates"], [151.21, -33.86])
+
+                # Automatic readings, stopped
+                page.select_option("#surveyAuto", "60")
+                page.wait_for_selector("#surveyStop")
+                click("#surveyStop")
+                page.wait_for_selector("#surveyStop", state="hidden")
+                self.assertEqual(survey["auto"], 0)
+                self.assertTrue(page.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                self.assertTrue(page.locator("#survey .page").evaluate("e=>e.scrollWidth<=e.clientWidth"))
+                self.assertTrue(page.locator("header").evaluate("h=>h.scrollWidth<=h.clientWidth"))
+                click("#surveyClear")
+                page.get_by_text("No readings yet", exact=False).wait_for()
+                self.assertEqual(page.input_value("#surveyAuto"), "0")
                 self.assertFalse(errors)
-                page.close()

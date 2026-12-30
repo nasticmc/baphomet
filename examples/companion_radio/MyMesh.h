@@ -35,6 +35,7 @@
 #include <helpers/IdentityStore.h>
 #include <helpers/SimpleMeshTables.h>
 #include "MeshDiagnostics.h"
+#include <helpers/SiteSurvey.h>
 #include <helpers/StaticPoolPacketManager.h>
 #include <target.h>
 
@@ -147,6 +148,10 @@ protected:
   void logTxFail(mesh::Packet* packet, int len) override;
   void logRx(mesh::Packet* packet, int len, float score) override;
   void logTx(mesh::Packet* packet, int len) override;
+  // Site survey (MyMeshSurvey.cpp)
+  void surveySent(const mesh::Packet* pkt, bool ok);
+  void surveyControl(const mesh::Packet* pkt);
+  void surveyTrace(const mesh::Packet* pkt, uint32_t tag, const uint8_t* path_snrs);
 #endif
   bool isAutoAddEnabled() const override;
   bool shouldAutoAddContactType(uint8_t type) const override;
@@ -219,6 +224,8 @@ public:
 #if defined(FARSCAPE_WEB)
   // Farscape web interface (FarscapeWeb.cpp, MyMeshWeb.cpp). Main loop only.
   FarscapeWeb farscape;
+  void beginSurvey();
+  bool handleSurveyApi(bool is_post, const char* query, const char* body, char* reply, size_t reply_size, int* status);
   struct AwayReply {
     char to[66] = {};  // "all" or d followed by a saved companion's public key
     char text[MAX_TEXT_LEN + 1] = {};

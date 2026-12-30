@@ -1,15 +1,10 @@
-#ifdef SERENITY_PET
-#include <helpers/ui/PetScreen.h>
-#endif
 #include "UITask.h"
 #include <helpers/ui/ScreenLayout.h>
+#ifdef FARSCAPE_WEB
+#include <helpers/ui/SurveyScreen.h>
+#endif
 #include <helpers/TxtDataHelpers.h>
 #include "target.h"
-#if defined(SERENITY_PET) && defined(PIN_USER_BTN) && !UI_HAS_JOYSTICK
-#define PET_BUTTON_MENU
-#include "PetMenu.h"
-static PetMenu aquarium;
-#endif
 #include <time.h>
 #include <RTClib.h>
 #ifdef FARSCAPE_WEB
@@ -139,8 +134,8 @@ struct AdvertPath {
 
 class HomeScreen : public UIScreen {
   enum HomePage {
-#ifdef SERENITY_PET
-    AQUARIUM,
+#ifdef FARSCAPE_WEB
+    SURVEY,
 #endif
     FIRST,
     HISTORY,
@@ -272,18 +267,14 @@ class HomeScreen : public UIScreen {
   }
 
 public:
-#ifdef SERENITY_PET
-  bool showingAquarium() const { return _page == HomePage::AQUARIUM; }
-  void showAquarium(bool show) { _page = show ? HomePage::AQUARIUM : HomePage::FIRST; }
+#ifdef FARSCAPE_WEB
+  void showSurvey() { _page = HomePage::SURVEY; }
 #endif
 
   HomeScreen(UITask* task, mesh::RTCClock* rtc, SensorManager* sensors, NodePrefs* node_prefs)
      : _task(task), _rtc(rtc), _sensors(sensors), _node_prefs(node_prefs), _page(0),
        _shutdown_init(false), sensors_lpp(200)
   {
-#ifdef SERENITY_PET
-    showAquarium(pet.s.enabled);
-#endif
     memset(recent, 0, sizeof(recent));
     recent_next_idx = 0;
   }
@@ -337,29 +328,6 @@ public:
   }
 
   int render(DisplayDriver& display) override {
-#ifdef SERENITY_PET
-    if (showingAquarium()) {
-      if (!pet.s.enabled) {
-        int mid = display.width() / 2, y = display.height() / 2;
-        display.setTextSize(1);
-        display.setColor(UIColor::primary_txt);
-        display.drawTextCentered(mid, y - 16, "Aquarium");
-#ifdef PET_BUTTON_MENU
-        display.drawTextCentered(mid, y + 2, "Hold for controls");
-#else
-        display.drawTextCentered(mid, y + 2, "Enable in WebUI");
-#endif
-      } else {
-        const uint32_t now = _rtc->getCurrentTime();
-        const uint32_t local = now + (int32_t)(_node_prefs->tz_offset * 3600.0f);
-        char clock[8] = "--:--";
-        if (now >= 1735689600UL)
-          snprintf(clock, sizeof(clock), "%02u:%02u", local / 3600 % 24, local / 60 % 60);
-        drawPet(display, clock, _task->getMsgCount());
-      }
-      return pet.s.enabled ? tankInterval(display.isEink(), false) : 2000;
-    }
-#endif
     display.setColor(UIColor::title_bkg);
     display.fillRect(0, 0, display.width(), 12);
     char tmp[80];
@@ -390,6 +358,10 @@ public:
       }
     }
 
+#ifdef FARSCAPE_WEB
+    if (_page == HomePage::SURVEY)
+      return survey_ui::draw(display, *_task->getMesh(), radio_driver.getNoiseFloor(), PRESS_LABEL);
+#endif
     if (_page == HomePage::FIRST) {
       static constexpr uint32_t MIN_VALID_RTC_EPOCH = 1735689600UL; // 2025-01-01 00:00:00 UTC
       uint32_t raw_now = _rtc->getCurrentTime();
@@ -790,6 +762,13 @@ public:
       } else {
         _task->enableBluetooth();
       }
+      return true;
+    }
+#endif
+#ifdef FARSCAPE_WEB
+    if (c == KEY_ENTER && _page == HomePage::SURVEY) {
+      if (survey.active() || survey.autoSecs) survey.stop();
+      else survey.start(millis());
       return true;
     }
 #endif
@@ -1260,15 +1239,7 @@ void UITask::renderSleepClock() {
   const bool paper = _display->isEink();
   const int step = paper && _node_prefs->ui_clock_step ? _node_prefs->ui_clock_step : 1;
   const uint32_t minute = local / 60 / step * step;
-#ifdef SERENITY_PET
-  // Check the clock each second, but touch the panel only when a frame is due.
-  // An independent uptime counter also animates radios without a valid RTC.
-  const uint32_t frame = pet.s.enabled ? (now >= 1735689600UL ? minute : millis() / tankInterval(paper, true, step)) : UINT32_MAX;
-  if (_sleeping && minute == _clockMinute && frame == _idleTankFrame) return;
-  _idleTankFrame = frame;
-#else
   if (_sleeping && minute == _clockMinute) return;
-#endif
   _sleeping = true;
   _clockMinute = minute;
   auto preview = static_cast<MsgPreviewScreen*>(msg_preview);
@@ -1292,15 +1263,8 @@ void UITask::renderSleepClock() {
 #else
   const int unread = preview->unreadCount();
 #endif
-#ifdef SERENITY_PET
-  if (pet.s.enabled) drawPet(*_display, time, unread, true, step);
-  else
-#endif
   screen::drawClock(*_display, layout, paper, dx, dy, time, dashboard, pct, wifi, unread);
   if (dashboard && paper
-#ifdef SERENITY_PET
-      && !pet.s.enabled
-#endif
      ) preview->dashboard(*_display, layout);
   _display->endFrame();
 }
@@ -1367,28 +1331,6 @@ void UITask::loop() {
   }
 #elif defined(PIN_USER_BTN)
   int ev = user_btn.check();
-#ifdef PET_BUTTON_MENU
-  if (_display && ev != BUTTON_EVENT_NONE && millis() - ui_started_at >= 8000) {
-    if (aquarium.active) {
-      checkDisplayOn(0);
-      const bool wasEnabled = pet.s.enabled;
-      aquarium.input(ev, *the_mesh, _node_prefs->node_name);
-      if (!wasEnabled && pet.s.enabled) {
-        aquarium.active = false;
-        static_cast<HomeScreen*>(home)->showAquarium(true);
-        gotoHomeScreen();
-      }
-      ev = BUTTON_EVENT_NONE;
-    } else if (ev == BUTTON_EVENT_LONG_PRESS &&
-               (_sleeping || (curr == home && static_cast<HomeScreen*>(home)->showingAquarium()))) {
-      checkDisplayOn(0);
-      static_cast<HomeScreen*>(home)->showAquarium(true);
-      gotoHomeScreen();
-      aquarium.toggle();
-      ev = BUTTON_EVENT_NONE;
-    }
-  }
-#endif
   #ifdef UI_HAS_NAV_INPUT
   if (ev == BUTTON_EVENT_CLICK) {
     c = checkDisplayOn(KEY_ENTER);
@@ -1450,18 +1392,14 @@ void UITask::loop() {
     next_backlight_btn_check = millis() + 100;
   }
   int bev = backlight_btn.check();
-#if defined(PET_BUTTON_MENU) && defined(THINKNODE_M5)
+#if defined(FARSCAPE_WEB) && defined(THINKNODE_M5)
   // GPIO 14 is independent of the PCA9557 light output. Keep short presses intact.
   if (bev == BUTTON_EVENT_LONG_PRESS && millis() - ui_started_at >= 8000) {
-    auto* pages = static_cast<HomeScreen*>(home);
-    const bool closing = curr == home && pages->showingAquarium() && !aquarium.active && !_sleeping;
     checkDisplayOn(0);
-    aquarium.active = false;
-    pages->showAquarium(!closing);
+    static_cast<HomeScreen*>(home)->showSurvey();
     gotoHomeScreen();
-    if (!closing && !pet.s.enabled) aquarium.toggle();
+    survey.start(millis());
   }
-  if (bev == BUTTON_EVENT_TRIPLE_CLICK) aquarium.active = false;
 #endif
   if (bev == BUTTON_EVENT_DOUBLE_CLICK) {
     _display->forceFullRefresh();
@@ -1536,10 +1474,11 @@ void UITask::loop() {
 #ifdef KEEP_DISPLAY_ON_USB
     if (board.isExternalPowered()) _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;
 #endif
-    const bool idle = _node_prefs->ui_auto_off_delay && (int32_t)(millis() - _auto_off) >= 0;
-#ifdef PET_BUTTON_MENU
-    if (idle) aquarium.active = false;
+#ifdef FARSCAPE_WEB
+    // Keep a reading taken by hand on the screen until it is done.
+    if (survey.active() && !survey.autoSecs) _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;
 #endif
+    const bool idle = _node_prefs->ui_auto_off_delay && (int32_t)(millis() - _auto_off) >= 0;
     if (idle && (_night || _node_prefs->ui_auto_off_blank)) {
       static_cast<MsgPreviewScreen*>(msg_preview)->hide();
       _idleOff = true;
@@ -1551,9 +1490,6 @@ void UITask::loop() {
       _sleeping = false;
       _display->startFrame();
       int delay_millis =
-#ifdef PET_BUTTON_MENU
-          aquarium.active ? aquarium.render(*_display, *the_mesh) :
-#endif
           curr->render(*_display);
       if (millis() < _alert_expiry) {  // render alert popup
         _display->setTextSize(1);
